@@ -45,10 +45,27 @@ function RideHistory({
       </h3>
 
       <p>Booking ID: {ride.bookingId}</p>
-      <p>Booking Date: {ride.bookingDate || "Not Available"}</p>
-      <p>Booking Time: {ride.bookingTime || "Not Available"}</p>
+
+      <p>
+        Booking Date: {ride.bookingDate || "Not Available"}
+      </p>
+
+      <p>
+        Booking Time: {ride.bookingTime || "Not Available"}
+      </p>
+
+      <p>
+        Vehicle Type: {ride.vehicle || "Not Available"}
+      </p>
+
       <p>Distance: {ride.distance} KM</p>
-      <p>Fare: ₹{ride.fare}</p>
+
+      <p>
+        Base Fare: ₹{ride.baseFare ?? "Not Available"}
+      </p>
+
+      <p>Total Fare: ₹{ride.fare}</p>
+
       <p>Status: {ride.status}</p>
 
       <button onClick={() => setSelectedBooking(ride)}>

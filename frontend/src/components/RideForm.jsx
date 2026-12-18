@@ -2,6 +2,7 @@
 import { useState } from "react";
 import FareDisplay from "./FareDisplay";
 import BookingConfirmation from "./BookingConfirmation";
+import RideOptions from "./RideOptions";
 
 function RideForm({ onBookingConfirmed }) {
 
@@ -9,12 +10,27 @@ function RideForm({ onBookingConfirmed }) {
   const [drop, setDrop] = useState("");
   const [distance, setDistance] = useState("");
 
+  const [selectedRide, setSelectedRide] = useState(null);
+
   const [fare, setFare] = useState(null);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [bookingId, setBookingId] = useState("");
+  const [isBooking, setIsBooking] = useState(false);
+
+  // Vehicle Selection
+  const handleRideSelected = (ride) => {
+    setSelectedRide(ride);
+    setFare(null);
+    setBookingConfirmed(false);
+  };
 
   // Calculate Fare
   const calculateFare = () => {
+
+    if (!selectedRide) {
+      alert("Please select a ride first");
+      return;
+    }
 
     if (!pickup.trim() || !drop.trim() || !distance) {
       alert("Please enter all ride details");
@@ -26,33 +42,65 @@ function RideForm({ onBookingConfirmed }) {
       return;
     }
 
-    if (Number(distance) <= 0 || !Number.isFinite(Number(distance))) {
+    const km = Number(distance);
+
+    if (!Number.isFinite(km) || km <= 0) {
       alert("Distance must be greater than zero");
       return;
     }
 
-    const total = 30 + Number(distance) * 12;
+    // Sample vehicle-wise pricing
+    const perKmRates = {
+      Bike: 12,
+      Auto: 15,
+      Car: 20
+    };
+
+    const perKmRate = perKmRates[selectedRide.name];
+
+    const total = selectedRide.price + (km * perKmRate);
 
     setFare(total);
     setBookingConfirmed(false);
   };
 
+
   // Confirm Booking
-  const confirmBooking = () => {
+  const confirmBooking = async () => {
 
-    const newBooking = {
-      pickup: pickup,
-      drop: drop,
-      distance: Number(distance),
-      fare: fare,
-      status: "Pending"
-    };
+    if (isBooking) return;
 
-    const createdBooking = onBookingConfirmed(newBooking);
+    setIsBooking(true);
 
-    setBookingId(createdBooking.bookingId);
-    setBookingConfirmed(true);
+    try {
+
+      const newBooking = {
+        pickup: pickup,
+        drop: drop,
+        distance: Number(distance),
+        vehicle: selectedRide.name,
+        baseFare: selectedRide.price,
+        fare: fare,
+        status: "Pending"
+      };
+
+      const createdBooking = await onBookingConfirmed(newBooking);
+
+      setBookingId(createdBooking.bookingId);
+      setBookingConfirmed(true);
+
+    } catch (error) {
+
+      alert("Booking failed. Please try again.");
+      console.error("Booking Error:", error);
+
+    } finally {
+
+      setIsBooking(false);
+
+    }
   };
+
 
   // Reset Booking
   const resetBooking = () => {
@@ -60,13 +108,19 @@ function RideForm({ onBookingConfirmed }) {
     setPickup("");
     setDrop("");
     setDistance("");
+    setSelectedRide(null);
     setFare(null);
     setBookingConfirmed(false);
     setBookingId("");
   };
 
+
   return (
     <section className="booking-section">
+
+      <RideOptions
+        onRideSelected={handleRideSelected}
+      />
 
       <h2>Book Your Ride</h2>
 
@@ -113,12 +167,16 @@ function RideForm({ onBookingConfirmed }) {
           }}
         />
 
-        <button onClick={calculateFare}>
+        <button
+          onClick={calculateFare}
+          disabled={isBooking}
+        >
           Calculate Fare
         </button>
 
         {fare !== null && (
           <>
+
             <FareDisplay
               pickup={pickup}
               drop={drop}
@@ -127,8 +185,11 @@ function RideForm({ onBookingConfirmed }) {
             />
 
             {!bookingConfirmed && (
-              <button onClick={confirmBooking}>
-                Confirm Booking
+              <button
+                onClick={confirmBooking}
+                disabled={isBooking}
+              >
+                {isBooking ? "Confirming..." : "Confirm Booking"}
               </button>
             )}
 

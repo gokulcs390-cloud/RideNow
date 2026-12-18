@@ -28,6 +28,11 @@ function BookingDetails({ booking, onBack }) {
         </p>
 
         <p>
+          <strong>Vehicle Type:</strong>{" "}
+          {booking.vehicle || "Not Available"}
+        </p>
+
+        <p>
           <strong>Pickup Location:</strong> {booking.pickup}
         </p>
 
@@ -40,7 +45,12 @@ function BookingDetails({ booking, onBack }) {
         </p>
 
         <p>
-          <strong>Fare:</strong> ₹{booking.fare}
+          <strong>Base Fare:</strong>{" "}
+          ₹{booking.baseFare ?? "Not Available"}
+        </p>
+
+        <p>
+          <strong>Total Fare:</strong> ₹{booking.fare}
         </p>
 
         <p>

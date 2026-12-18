@@ -4,7 +4,6 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  Link,
   useNavigate
 } from "react-router-dom";
 
@@ -13,35 +12,21 @@ import RideForm from "./components/RideForm";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RideHistory from "./pages/RideHistory";
+import Dashboard from "./components/Dashboard";
+import { createBooking } from "./services/bookingService";
 
 import "./App.css";
 
+
 // Home Page
 function Home({ bookings, onBookingConfirmed }) {
-
   return (
     <div>
-
       <Navbar />
 
-      <div className="auth-buttons">
-        <Link to="/login">
-          <button>Login</button>
-        </Link>
-
-        <Link to="/register">
-          <button>Register</button>
-        </Link>
-
-        <Link to="/history">
-          <button>My Rides</button>
-        </Link>
-      </div>
-
+      {/* Hero Section */}
       <section className="hero" id="home">
-
         <div className="hero-content">
-
           <h1>
             Book Your Bike Ride
             <br />
@@ -60,7 +45,6 @@ function Home({ bookings, onBookingConfirmed }) {
           >
             Find a Ride →
           </button>
-
         </div>
 
         <div className="hero-image">
@@ -68,20 +52,23 @@ function Home({ bookings, onBookingConfirmed }) {
           <div className="scooter">🛵</div>
           <div className="location">📍</div>
         </div>
-
       </section>
 
-      <div id="booking">
-        <RideForm onBookingConfirmed={onBookingConfirmed} />
-      </div>
+     
 
+      {/* Booking Form */}
+      <div id="booking">
+        <RideForm
+          onBookingConfirmed={onBookingConfirmed}
+        />
+      </div>
     </div>
   );
 }
 
+
 // Login Page
 function LoginPage() {
-
   const navigate = useNavigate();
 
   return (
@@ -95,9 +82,9 @@ function LoginPage() {
   );
 }
 
+
 // Register Page
 function RegisterPage() {
-
   const navigate = useNavigate();
 
   return (
@@ -111,6 +98,7 @@ function RegisterPage() {
   );
 }
 
+
 // Ride History Page
 function HistoryPage({
   bookings,
@@ -118,12 +106,10 @@ function HistoryPage({
   onDeleteBooking,
   onCompleteBooking
 }) {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
@@ -134,12 +120,28 @@ function HistoryPage({
         onDeleteBooking={onDeleteBooking}
         onCompleteBooking={onCompleteBooking}
       />
-
     </div>
   );
 }
 
-// Main App
+
+// Dashboard Page
+function DashboardPage() {
+  const navigate = useNavigate();
+
+  return (
+    <div>
+      <button onClick={() => navigate("/")}>
+        Back to Home
+      </button>
+
+      <Dashboard />
+    </div>
+  );
+}
+
+
+// Main App Content
 function AppContent() {
 
   const [bookings, setBookings] = useState(() => {
@@ -163,6 +165,7 @@ function AppContent() {
       if (!bookingId || usedIds.has(bookingId)) {
 
         nextNumber = Math.max(nextNumber, 1000) + 1;
+
         bookingId = `RN${nextNumber}`;
 
         while (usedIds.has(bookingId)) {
@@ -192,6 +195,7 @@ function AppContent() {
 
   });
 
+
   const [bookingNumber, setBookingNumber] = useState(() => {
 
     const savedNumber = Number(
@@ -218,25 +222,27 @@ function AppContent() {
 
   });
 
-  useEffect(() => {
 
+  // Save Bookings
+  useEffect(() => {
     localStorage.setItem(
       "ridenowBookings",
       JSON.stringify(bookings)
     );
-
   }, [bookings]);
 
-  useEffect(() => {
 
+  // Save Booking Number
+  useEffect(() => {
     localStorage.setItem(
       "ridenowBookingNumber",
       bookingNumber
     );
-
   }, [bookingNumber]);
 
-  const handleBookingConfirmed = (newBooking) => {
+
+  // Confirm Booking (Async)
+  const handleBookingConfirmed = async (newBooking) => {
 
     const newNumber = bookingNumber + 1;
 
@@ -252,17 +258,22 @@ function AppContent() {
       })
     };
 
+    // Wait for booking service
+    const result = await createBooking(bookingWithId);
+
     setBookingNumber(newNumber);
 
     setBookings((previousBookings) => [
       ...previousBookings,
-      bookingWithId
+      result
     ]);
 
-    return bookingWithId;
+    return result;
 
   };
 
+
+  // Cancel Booking
   const handleCancelBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -275,6 +286,8 @@ function AppContent() {
 
   };
 
+
+  // Complete Booking
   const handleCompleteBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -287,6 +300,8 @@ function AppContent() {
 
   };
 
+
+  // Delete Booking
   const handleDeleteBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -296,6 +311,7 @@ function AppContent() {
     );
 
   };
+
 
   return (
     <Routes>
@@ -310,9 +326,15 @@ function AppContent() {
         }
       />
 
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={<LoginPage />}
+      />
 
-      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/register"
+        element={<RegisterPage />}
+      />
 
       <Route
         path="/history"
@@ -326,19 +348,23 @@ function AppContent() {
         }
       />
 
+      <Route
+        path="/dashboard"
+        element={<DashboardPage />}
+      />
+
     </Routes>
   );
-
 }
 
-function App() {
 
+// Main App
+function App() {
   return (
     <BrowserRouter>
       <AppContent />
     </BrowserRouter>
   );
-
 }
 
 export default App;
