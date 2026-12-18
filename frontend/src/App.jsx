@@ -1,17 +1,147 @@
 
 import { useState, useEffect } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  useNavigate
+} from "react-router-dom";
+
 import Navbar from "./components/Navbar";
 import RideForm from "./components/RideForm";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RideHistory from "./pages/RideHistory";
+
 import "./App.css";
 
-function App() {
+// Home Page
+function Home({ bookings, onBookingConfirmed }) {
 
-  const [page, setPage] = useState("home");
+  return (
+    <div>
 
-  // Load bookings and fix duplicate IDs
+      <Navbar />
+
+      <div className="auth-buttons">
+        <Link to="/login">
+          <button>Login</button>
+        </Link>
+
+        <Link to="/register">
+          <button>Register</button>
+        </Link>
+
+        <Link to="/history">
+          <button>My Rides</button>
+        </Link>
+      </div>
+
+      <section className="hero" id="home">
+
+        <div className="hero-content">
+
+          <h1>
+            Book Your Bike Ride
+            <br />
+            Easily with <span>RideNow</span>
+          </h1>
+
+          <p>Fast • Affordable • Reliable</p>
+
+          <button
+            className="ride-btn"
+            onClick={() => {
+              document.getElementById("booking").scrollIntoView({
+                behavior: "smooth"
+              });
+            }}
+          >
+            Find a Ride →
+          </button>
+
+        </div>
+
+        <div className="hero-image">
+          <div className="city">🏙️</div>
+          <div className="scooter">🛵</div>
+          <div className="location">📍</div>
+        </div>
+
+      </section>
+
+      <div id="booking">
+        <RideForm onBookingConfirmed={onBookingConfirmed} />
+      </div>
+
+    </div>
+  );
+}
+
+// Login Page
+function LoginPage() {
+
+  const navigate = useNavigate();
+
+  return (
+    <div>
+      <button onClick={() => navigate("/")}>
+        Back to Home
+      </button>
+
+      <Login />
+    </div>
+  );
+}
+
+// Register Page
+function RegisterPage() {
+
+  const navigate = useNavigate();
+
+  return (
+    <div>
+      <button onClick={() => navigate("/")}>
+        Back to Home
+      </button>
+
+      <Register />
+    </div>
+  );
+}
+
+// Ride History Page
+function HistoryPage({
+  bookings,
+  onCancelBooking,
+  onDeleteBooking,
+  onCompleteBooking
+}) {
+
+  const navigate = useNavigate();
+
+  return (
+    <div>
+
+      <button onClick={() => navigate("/")}>
+        Back to Home
+      </button>
+
+      <RideHistory
+        bookings={bookings}
+        onCancelBooking={onCancelBooking}
+        onDeleteBooking={onDeleteBooking}
+        onCompleteBooking={onCompleteBooking}
+      />
+
+    </div>
+  );
+}
+
+// Main App
+function AppContent() {
+
   const [bookings, setBookings] = useState(() => {
 
     const savedBookings = JSON.parse(
@@ -41,16 +171,14 @@ function App() {
         }
 
       } else {
-
         nextNumber = Math.max(nextNumber, oldNumber);
-
       }
 
       usedIds.add(bookingId);
 
       return {
         ...ride,
-        bookingId: bookingId
+        bookingId
       };
 
     });
@@ -64,7 +192,6 @@ function App() {
 
   });
 
-  // Store latest booking number
   const [bookingNumber, setBookingNumber] = useState(() => {
 
     const savedNumber = Number(
@@ -91,7 +218,6 @@ function App() {
 
   });
 
-  // Save bookings
   useEffect(() => {
 
     localStorage.setItem(
@@ -101,7 +227,6 @@ function App() {
 
   }, [bookings]);
 
-  // Save booking number
   useEffect(() => {
 
     localStorage.setItem(
@@ -111,27 +236,20 @@ function App() {
 
   }, [bookingNumber]);
 
-  // Create new booking with date and time
   const handleBookingConfirmed = (newBooking) => {
 
     const newNumber = bookingNumber + 1;
 
-    // Get current date and time
     const now = new Date();
 
     const bookingWithId = {
-
       ...newBooking,
-
       bookingId: `RN${newNumber}`,
-
       bookingDate: now.toLocaleDateString("en-IN"),
-
       bookingTime: now.toLocaleTimeString("en-IN", {
         hour: "2-digit",
         minute: "2-digit"
       })
-
     };
 
     setBookingNumber(newNumber);
@@ -145,7 +263,6 @@ function App() {
 
   };
 
-  // Cancel booking
   const handleCancelBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -158,7 +275,6 @@ function App() {
 
   };
 
-  // Complete booking
   const handleCompleteBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -171,7 +287,6 @@ function App() {
 
   };
 
-  // Delete booking
   const handleDeleteBooking = (bookingId) => {
 
     setBookings((previousBookings) =>
@@ -182,130 +297,46 @@ function App() {
 
   };
 
-  // Login page
-  if (page === "login") {
-
-    return (
-      <div>
-
-        <button onClick={() => setPage("home")}>
-          Back to Home
-        </button>
-
-        <Login />
-
-      </div>
-    );
-
-  }
-
-  // Register page
-  if (page === "register") {
-
-    return (
-      <div>
-
-        <button onClick={() => setPage("home")}>
-          Back to Home
-        </button>
-
-        <Register />
-
-      </div>
-    );
-
-  }
-
-  // Ride History page
-  if (page === "history") {
-
-    return (
-      <div>
-
-        <button onClick={() => setPage("home")}>
-          Back to Home
-        </button>
-
-        <RideHistory
-          bookings={bookings}
-          onCancelBooking={handleCancelBooking}
-          onDeleteBooking={handleDeleteBooking}
-          onCompleteBooking={handleCompleteBooking}
-        />
-
-      </div>
-    );
-
-  }
-
-  // Home page
   return (
+    <Routes>
 
-    <div>
+      <Route
+        path="/"
+        element={
+          <Home
+            bookings={bookings}
+            onBookingConfirmed={handleBookingConfirmed}
+          />
+        }
+      />
 
-      <Navbar />
+      <Route path="/login" element={<LoginPage />} />
 
-      <div className="auth-buttons">
+      <Route path="/register" element={<RegisterPage />} />
 
-        <button onClick={() => setPage("login")}>
-          Login
-        </button>
+      <Route
+        path="/history"
+        element={
+          <HistoryPage
+            bookings={bookings}
+            onCancelBooking={handleCancelBooking}
+            onDeleteBooking={handleDeleteBooking}
+            onCompleteBooking={handleCompleteBooking}
+          />
+        }
+      />
 
-        <button onClick={() => setPage("register")}>
-          Register
-        </button>
+    </Routes>
+  );
 
-        <button onClick={() => setPage("history")}>
-          My Rides
-        </button>
+}
 
-      </div>
+function App() {
 
-      <section className="hero" id="home">
-
-        <div className="hero-content">
-
-          <h1>
-            Book Your Bike Ride
-            <br />
-            Easily with <span>RideNow</span>
-          </h1>
-
-          <p>Fast • Affordable • Reliable</p>
-
-          <button
-            className="ride-btn"
-            onClick={() => {
-              document.getElementById("booking").scrollIntoView({
-                behavior: "smooth"
-              });
-            }}
-          >
-            Find a Ride →
-          </button>
-
-        </div>
-
-        <div className="hero-image">
-
-          <div className="city">🏙️</div>
-          <div className="scooter">🛵</div>
-          <div className="location">📍</div>
-
-        </div>
-
-      </section>
-
-      <div id="booking">
-
-        <RideForm
-          onBookingConfirmed={handleBookingConfirmed}
-        />
-
-      </div>
-
-    </div>
-
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 
 }
