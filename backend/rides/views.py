@@ -200,9 +200,10 @@ def ride_api_list(request):
 
     if request.method == 'GET':
 
+        # Query Optimization
         rides = Ride.objects.filter(
             user=request.user
-        )
+        ).select_related('user')
 
         serializer = RideSerializer(
             rides,
@@ -235,7 +236,9 @@ def ride_api_detail(request, ride_id):
 
     try:
 
-        ride = Ride.objects.get(
+        ride = Ride.objects.select_related(
+            'user'
+        ).get(
             id=ride_id,
             user=request.user
         )
@@ -302,6 +305,7 @@ def dashboard_statistics(request):
 
     total_users = User.objects.count()
 
+    # Query Optimization
     total_rides = Ride.objects.count()
 
     pending_rides = Ride.objects.filter(
