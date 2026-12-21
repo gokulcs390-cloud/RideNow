@@ -2,6 +2,8 @@
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
 from rest_framework.permissions import (
     IsAuthenticated,
@@ -291,3 +293,38 @@ def admin_delete_user(request, user_id):
         },
         status=status.HTTP_200_OK
     )
+
+
+# Day 33 - User Logout API
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def logout_user(request):
+
+    refresh_token = request.data.get('refresh')
+
+    if not refresh_token:
+        return Response(
+            {
+                "message": "Refresh token is required."
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        token = RefreshToken(refresh_token)
+        token.blacklist()
+
+        return Response(
+            {
+                "message": "Logout successful!"
+            },
+            status=status.HTTP_200_OK
+        )
+
+    except TokenError:
+        return Response(
+            {
+                "message": "Invalid or expired refresh token."
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )

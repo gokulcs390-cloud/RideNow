@@ -11,6 +11,13 @@ urlpatterns = [
         name='register'
     ),
 
+    # Day 33 - User Logout API
+    path(
+        'logout/',
+        views.logout_user,
+        name='logout'
+    ),
+
     # View Logged-in User Profile API
     path(
         'profile/',
