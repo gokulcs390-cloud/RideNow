@@ -1,0 +1,293 @@
+
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework import status
+
+from rest_framework.permissions import (
+    IsAuthenticated,
+    IsAdminUser
+)
+
+from django.contrib.auth.models import User
+
+from .serializers import (
+    RegisterSerializer,
+    UserProfileSerializer
+)
+
+from .models import UserProfile
+
+
+# User Registration API
+@api_view(['POST'])
+def register_user(request):
+
+    serializer = RegisterSerializer(data=request.data)
+
+    if serializer.is_valid():
+
+        serializer.save()
+
+        return Response(
+            {
+                "message": "User registered successfully!",
+                "data": serializer.data
+            },
+            status=status.HTTP_201_CREATED
+        )
+
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+
+
+# Logged-in User Profile API
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_profile(request):
+
+    try:
+
+        profile = UserProfile.objects.get(
+            user=request.user
+        )
+
+        serializer = UserProfileSerializer(profile)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+    except UserProfile.DoesNotExist:
+
+        return Response(
+            {"message": "User profile not found!"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+# Update Logged-in User Profile API
+@api_view(['PUT', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def update_user_profile(request):
+
+    try:
+
+        profile = UserProfile.objects.get(
+            user=request.user
+        )
+
+        serializer = UserProfileSerializer(
+            profile,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Profile updated successfully!",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    except UserProfile.DoesNotExist:
+
+        return Response(
+            {"message": "User profile not found!"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+
+# Admin - View All Registered Users API
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def admin_user_list(request):
+
+    users = User.objects.all().order_by('-id')
+
+    data = []
+
+    for user in users:
+
+        try:
+            profile = UserProfile.objects.get(user=user)
+            phone = profile.phone
+
+        except UserProfile.DoesNotExist:
+            phone = ""
+
+        data.append({
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "phone": phone,
+            "is_active": user.is_active,
+            "is_staff": user.is_staff,
+            "is_superuser": user.is_superuser,
+            "date_joined": user.date_joined
+        })
+
+    return Response(
+        data,
+        status=status.HTTP_200_OK
+    )
+
+
+# Admin - View Individual User Details API
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def admin_user_detail(request, user_id):
+
+    try:
+
+        user = User.objects.get(id=user_id)
+
+    except User.DoesNotExist:
+
+        return Response(
+            {"message": "User not found!"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    try:
+
+        profile = UserProfile.objects.get(user=user)
+        phone = profile.phone
+
+    except UserProfile.DoesNotExist:
+        phone = ""
+
+    data = {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "phone": phone,
+        "is_active": user.is_active,
+        "is_staff": user.is_staff,
+        "is_superuser": user.is_superuser,
+        "date_joined": user.date_joined
+    }
+
+    return Response(
+        data,
+        status=status.HTTP_200_OK
+    )
+
+
+# Day 27 - Admin Activate / Deactivate User API
+@api_view(['PATCH'])
+@permission_classes([IsAdminUser])
+def admin_update_user_status(request, user_id):
+
+    try:
+
+        user = User.objects.get(id=user_id)
+
+    except User.DoesNotExist:
+
+        return Response(
+            {"message": "User not found!"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Protect Admin Accounts
+    if user.is_staff or user.is_superuser:
+
+        return Response(
+            {
+                "message": "Admin accounts cannot be modified!"
+            },
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Check requested status
+    is_active = request.data.get("is_active")
+
+    if not isinstance(is_active, bool):
+
+        return Response(
+            {
+                "message": "Please provide is_active as true or false."
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Update User Status
+    user.is_active = is_active
+
+    user.save(update_fields=["is_active"])
+
+    return Response(
+        {
+            "message": (
+                "User activated successfully!"
+                if is_active
+                else "User deactivated successfully!"
+            ),
+            "user_id": user.id,
+            "username": user.username,
+            "is_active": user.is_active
+        },
+        status=status.HTTP_200_OK
+    )
+
+
+# Day 27 - Admin Delete User API
+@api_view(['DELETE'])
+@permission_classes([IsAdminUser])
+def admin_delete_user(request, user_id):
+
+    try:
+
+        user = User.objects.get(id=user_id)
+
+    except User.DoesNotExist:
+
+        return Response(
+            {"message": "User not found!"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Protect Admin Accounts
+    if user.is_staff or user.is_superuser:
+
+        return Response(
+            {
+                "message": "Admin accounts cannot be deleted!"
+            },
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Prevent deleting logged-in Admin account
+    if user.id == request.user.id:
+
+        return Response(
+            {
+                "message": "You cannot delete your own account!"
+            },
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    username = user.username
+
+    user.delete()
+
+    return Response(
+        {
+            "message": "User deleted successfully!",
+            "username": username
+        },
+        status=status.HTTP_200_OK
+    )

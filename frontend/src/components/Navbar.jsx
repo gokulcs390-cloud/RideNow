@@ -24,6 +24,8 @@ function Navbar() {
 
         <Link to="/dashboard">Dashboard</Link>
 
+        <Link to="/profile">Profile</Link>
+
         <Link to="/register">Register</Link>
 
         <Link to="/history">My Rides</Link>

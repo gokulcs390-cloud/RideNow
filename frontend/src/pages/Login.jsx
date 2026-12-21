@@ -1,19 +1,61 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 
 function Login() {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(e) {
+  const navigate = useNavigate();
+
+  async function handleLogin(e) {
     e.preventDefault();
 
-    if (email === "" || password === "") {
+    if (username === "" || password === "") {
       alert("Please enter all details");
       return;
     }
 
-    alert("Login Successful!");
+    try {
+      setLoading(true);
+
+      const response = await api.post(
+        "/api/accounts/login/",
+        {
+          username: username,
+          password: password
+        }
+      );
+
+      // Save JWT tokens
+      localStorage.setItem(
+        "access",
+        response.data.access
+      );
+
+      localStorage.setItem(
+        "refresh",
+        response.data.refresh
+      );
+
+      alert("Login Successful!");
+
+      navigate("/");
+
+    } catch (error) {
+      console.error("Login Error:", error);
+
+      if (error.response) {
+        alert("Invalid username or password!");
+      } else {
+        alert("Backend connection failed!");
+      }
+
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -24,10 +66,10 @@ function Login() {
 
       <form onSubmit={handleLogin}>
         <input
-          type="email"
-          placeholder="Enter Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          type="text"
+          placeholder="Enter Username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
         />
 
         <input
@@ -37,7 +79,9 @@ function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
 
-        <button type="submit">Login</button>
+        <button type="submit" disabled={loading}>
+          {loading ? "Logging in..." : "Login"}
+        </button>
       </form>
     </div>
   );

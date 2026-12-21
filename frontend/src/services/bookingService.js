@@ -1,18 +1,34 @@
 
+import api from "./api";
+
 export async function createBooking(bookingData) {
   try {
-    // Simulate server response time
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1000);
+
+    // Send ride booking data to Django Backend
+    const response = await api.post("/api/rides/", {
+      pickup_location: bookingData.pickup,
+      drop_location: bookingData.drop,
+      distance: Number(bookingData.distance),
+      fare: Number(bookingData.fare),
+      status: "Pending"
     });
 
-    // Return booking data
+    // Return backend response with existing frontend details
     return {
       ...bookingData,
+      ...response.data,
+      bookingId: bookingData.bookingId,
       success: true
     };
 
   } catch (error) {
-    throw new Error("Booking creation failed");
+
+    console.error(
+      "Django Ride Booking Failed:",
+      error.response?.data || error.message
+    );
+
+    throw new Error("Ride booking failed. Please try again.");
+
   }
 }

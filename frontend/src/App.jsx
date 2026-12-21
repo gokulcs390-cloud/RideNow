@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+
 import {
   BrowserRouter,
   Routes,
@@ -13,20 +14,39 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RideHistory from "./pages/RideHistory";
 import Dashboard from "./components/Dashboard";
+import Profile from "./pages/Profile";
+
 import { createBooking } from "./services/bookingService";
+import api, { testBackendConnection } from "./services/api";
 
 import "./App.css";
 
 
 // Home Page
-function Home({ bookings, onBookingConfirmed }) {
+function Home({ onBookingConfirmed, backendStatus }) {
+
   return (
     <div>
       <Navbar />
 
-      {/* Hero Section */}
+      <div
+        style={{
+          textAlign: "center",
+          padding: "10px",
+          background: "#f0f0f0",
+          color: backendStatus.startsWith("Connected")
+            ? "green"
+            : "red",
+          fontWeight: "bold"
+        }}
+      >
+        Backend Status: {backendStatus}
+      </div>
+
       <section className="hero" id="home">
+
         <div className="hero-content">
+
           <h1>
             Book Your Bike Ride
             <br />
@@ -45,6 +65,7 @@ function Home({ bookings, onBookingConfirmed }) {
           >
             Find a Ride →
           </button>
+
         </div>
 
         <div className="hero-image">
@@ -52,16 +73,13 @@ function Home({ bookings, onBookingConfirmed }) {
           <div className="scooter">🛵</div>
           <div className="location">📍</div>
         </div>
+
       </section>
 
-     
-
-      {/* Booking Form */}
       <div id="booking">
-        <RideForm
-          onBookingConfirmed={onBookingConfirmed}
-        />
+        <RideForm onBookingConfirmed={onBookingConfirmed} />
       </div>
+
     </div>
   );
 }
@@ -69,15 +87,18 @@ function Home({ bookings, onBookingConfirmed }) {
 
 // Login Page
 function LoginPage() {
+
   const navigate = useNavigate();
 
   return (
     <div>
+
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Login />
+
     </div>
   );
 }
@@ -85,15 +106,18 @@ function LoginPage() {
 
 // Register Page
 function RegisterPage() {
+
   const navigate = useNavigate();
 
   return (
     <div>
+
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Register />
+
     </div>
   );
 }
@@ -106,10 +130,12 @@ function HistoryPage({
   onDeleteBooking,
   onCompleteBooking
 }) {
+
   const navigate = useNavigate();
 
   return (
     <div>
+
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
@@ -120,6 +146,7 @@ function HistoryPage({
         onDeleteBooking={onDeleteBooking}
         onCompleteBooking={onCompleteBooking}
       />
+
     </div>
   );
 }
@@ -127,15 +154,37 @@ function HistoryPage({
 
 // Dashboard Page
 function DashboardPage() {
+
   const navigate = useNavigate();
 
   return (
     <div>
+
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Dashboard />
+
+    </div>
+  );
+}
+
+
+// Profile Page
+function ProfilePage() {
+
+  const navigate = useNavigate();
+
+  return (
+    <div>
+
+      <button onClick={() => navigate("/")}>
+        Back to Home
+      </button>
+
+      <Profile />
+
     </div>
   );
 }
@@ -144,184 +193,273 @@ function DashboardPage() {
 // Main App Content
 function AppContent() {
 
-  const [bookings, setBookings] = useState(() => {
+  const [backendStatus, setBackendStatus] = useState(
+    "Connecting..."
+  );
 
-    const savedBookings = JSON.parse(
-      localStorage.getItem("ridenowBookings") || "[]"
-    );
-
-    const usedIds = new Set();
-
-    let nextNumber = 1000;
-
-    const updatedBookings = savedBookings.map((ride) => {
-
-      const oldNumber = Number(
-        String(ride.bookingId || "").replace("RN", "")
-      );
-
-      let bookingId = ride.bookingId;
-
-      if (!bookingId || usedIds.has(bookingId)) {
-
-        nextNumber = Math.max(nextNumber, 1000) + 1;
-
-        bookingId = `RN${nextNumber}`;
-
-        while (usedIds.has(bookingId)) {
-          nextNumber++;
-          bookingId = `RN${nextNumber}`;
-        }
-
-      } else {
-        nextNumber = Math.max(nextNumber, oldNumber);
-      }
-
-      usedIds.add(bookingId);
-
-      return {
-        ...ride,
-        bookingId
-      };
-
-    });
-
-    localStorage.setItem(
-      "ridenowBookings",
-      JSON.stringify(updatedBookings)
-    );
-
-    return updatedBookings;
-
-  });
-
+  const [bookings, setBookings] = useState([]);
 
   const [bookingNumber, setBookingNumber] = useState(() => {
-
-    const savedNumber = Number(
+    return Number(
       localStorage.getItem("ridenowBookingNumber") || 1000
     );
-
-    const savedBookings = JSON.parse(
-      localStorage.getItem("ridenowBookings") || "[]"
-    );
-
-    const highestNumber = savedBookings.reduce((max, ride) => {
-
-      const number = Number(
-        String(ride.bookingId || "").replace("RN", "")
-      );
-
-      return Number.isFinite(number)
-        ? Math.max(max, number)
-        : max;
-
-    }, 1000);
-
-    return Math.max(savedNumber, highestNumber);
-
   });
 
 
-  // Save Bookings
+  // Test Backend Connection
   useEffect(() => {
-    localStorage.setItem(
-      "ridenowBookings",
-      JSON.stringify(bookings)
-    );
-  }, [bookings]);
 
-
-  // Save Booking Number
-  useEffect(() => {
-    localStorage.setItem(
-      "ridenowBookingNumber",
-      bookingNumber
-    );
-  }, [bookingNumber]);
-
-
-  // Confirm Booking (Async)
-  const handleBookingConfirmed = async (newBooking) => {
-
-    const newNumber = bookingNumber + 1;
-
-    const now = new Date();
-
-    const bookingWithId = {
-      ...newBooking,
-      bookingId: `RN${newNumber}`,
-      bookingDate: now.toLocaleDateString("en-IN"),
-      bookingTime: now.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit"
+    testBackendConnection()
+      .then((data) => {
+        setBackendStatus("Connected - " + data.message);
       })
+      .catch((error) => {
+        console.error("Backend Connection Error:", error);
+        setBackendStatus("Connection Failed");
+      });
+
+  }, []);
+
+
+  // Fetch Logged-in User's Rides from Django
+  useEffect(() => {
+
+    const fetchRides = async () => {
+
+      const token = localStorage.getItem("access");
+
+      if (!token) {
+        setBookings([]);
+        return;
+      }
+
+      try {
+
+        const response = await api.get("/api/rides/");
+
+        const rides = response.data.map((ride) => ({
+
+          id: ride.id,
+          bookingId: `RN${ride.id}`,
+
+          pickup: ride.pickup_location,
+          drop: ride.drop_location,
+
+          distance: ride.distance,
+          fare: ride.fare,
+
+          status: ride.status,
+
+          vehicle: "Not Available",
+          baseFare: "Not Available",
+          bookingDate: "Not Available",
+          bookingTime: "Not Available"
+
+        }));
+
+        setBookings(rides);
+
+      } catch (error) {
+
+        console.error(
+          "Failed to fetch rides:",
+          error.response?.data || error.message
+        );
+
+      }
     };
 
-    // Wait for booking service
-    const result = await createBooking(bookingWithId);
+    fetchRides();
 
-    setBookingNumber(newNumber);
+  }, []);
+
+
+  // Confirm New Booking
+  const handleBookingConfirmed = async (newBooking) => {
+
+    const result = await createBooking(newBooking);
+
+    setBookingNumber((previousNumber) => {
+
+      const updatedNumber = previousNumber + 1;
+
+      localStorage.setItem(
+        "ridenowBookingNumber",
+        updatedNumber
+      );
+
+      return updatedNumber;
+    });
+
+    const savedRide = {
+
+      ...result,
+
+      id: result.id,
+      bookingId: `RN${result.id}`,
+
+      pickup: result.pickup_location || result.pickup,
+      drop: result.drop_location || result.drop,
+
+      distance: result.distance,
+      fare: result.fare,
+
+      status: result.status
+
+    };
 
     setBookings((previousBookings) => [
       ...previousBookings,
-      result
+      savedRide
     ]);
 
-    return result;
-
+    return savedRide;
   };
 
 
-  // Cancel Booking
-  const handleCancelBooking = (bookingId) => {
+  // Cancel Booking - Update Django Database
+  const handleCancelBooking = async (bookingId) => {
 
-    setBookings((previousBookings) =>
-      previousBookings.map((ride) =>
-        ride.bookingId === bookingId
-          ? { ...ride, status: "Cancelled" }
-          : ride
-      )
+    const ride = bookings.find(
+      (item) => item.bookingId === bookingId
     );
 
+    if (!ride) {
+      alert("Booking not found!");
+      return;
+    }
+
+    try {
+
+      const response = await api.patch(
+        `/api/rides/${ride.id}/`,
+        {
+          status: "Cancelled"
+        }
+      );
+
+      setBookings((previousBookings) =>
+        previousBookings.map((item) =>
+          item.id === ride.id
+            ? {
+                ...item,
+                status: response.data.status
+              }
+            : item
+        )
+      );
+
+      alert("Booking Cancelled Successfully!");
+
+    } catch (error) {
+
+      console.error(
+        "Cancel Booking Error:",
+        error.response?.data || error.message
+      );
+
+      alert("Unable to cancel booking. Please try again.");
+
+    }
   };
 
 
-  // Complete Booking
-  const handleCompleteBooking = (bookingId) => {
+  // Complete Ride - Update Django Database
+  const handleCompleteBooking = async (bookingId) => {
 
-    setBookings((previousBookings) =>
-      previousBookings.map((ride) =>
-        ride.bookingId === bookingId
-          ? { ...ride, status: "Completed" }
-          : ride
-      )
+    const ride = bookings.find(
+      (item) => item.bookingId === bookingId
     );
 
+    if (!ride) {
+      alert("Booking not found!");
+      return;
+    }
+
+    try {
+
+      const response = await api.patch(
+        `/api/rides/${ride.id}/`,
+        {
+          status: "Completed"
+        }
+      );
+
+      setBookings((previousBookings) =>
+        previousBookings.map((item) =>
+          item.id === ride.id
+            ? {
+                ...item,
+                status: response.data.status
+              }
+            : item
+        )
+      );
+
+      alert("Ride Completed Successfully!");
+
+    } catch (error) {
+
+      console.error(
+        "Complete Ride Error:",
+        error.response?.data || error.message
+      );
+
+      alert("Unable to complete ride. Please try again.");
+
+    }
   };
 
 
-  // Delete Booking
-  const handleDeleteBooking = (bookingId) => {
+  // Delete Booking - Delete from Django Database
+  const handleDeleteBooking = async (bookingId) => {
 
-    setBookings((previousBookings) =>
-      previousBookings.filter(
-        (ride) => ride.bookingId !== bookingId
-      )
+    const ride = bookings.find(
+      (item) => item.bookingId === bookingId
     );
 
+    if (!ride) {
+      alert("Booking not found!");
+      return;
+    }
+
+    try {
+
+      await api.delete(
+        `/api/rides/delete/${ride.id}/`
+      );
+
+      setBookings((previousBookings) =>
+        previousBookings.filter(
+          (item) => item.id !== ride.id
+        )
+      );
+
+      alert("Booking Deleted Successfully!");
+
+    } catch (error) {
+
+      console.error(
+        "Delete Booking Error:",
+        error.response?.data || error.message
+      );
+
+      alert("Unable to delete booking. Please try again.");
+
+    }
   };
 
 
   return (
+
     <Routes>
 
       <Route
         path="/"
         element={
           <Home
-            bookings={bookings}
             onBookingConfirmed={handleBookingConfirmed}
+            backendStatus={backendStatus}
           />
         }
       />
@@ -353,17 +491,26 @@ function AppContent() {
         element={<DashboardPage />}
       />
 
+      <Route
+        path="/profile"
+        element={<ProfilePage />}
+      />
+
     </Routes>
+
   );
 }
 
 
 // Main App
 function App() {
+
   return (
+
     <BrowserRouter>
       <AppContent />
     </BrowserRouter>
+
   );
 }
 
