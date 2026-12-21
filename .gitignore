@@ -20,3 +20,7 @@ dist/
 
 # IDE
 .vscode/
+
+# SQLite Database Backups
+backend/db_backup.sqlite3
+backend/db_restore_test.sqlite3
