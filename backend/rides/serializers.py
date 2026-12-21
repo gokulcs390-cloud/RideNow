@@ -1,5 +1,5 @@
-from rest_framework import serializers
 
+from rest_framework import serializers
 from .models import Ride
 
 
@@ -15,7 +15,14 @@ class RideSerializer(serializers.ModelSerializer):
             'drop_location',
             'distance',
             'fare',
-            'status'
+            'status',
+            'vehicle_type',
+            'base_fare',
+            'created_at'
         ]
 
-        read_only_fields = ['user']
+        read_only_fields = [
+            'id',
+            'user',
+            'created_at'
+        ]

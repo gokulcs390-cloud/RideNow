@@ -24,3 +24,12 @@ dist/
 # SQLite Database Backups
 backend/db_backup.sqlite3
 backend/db_restore_test.sqlite3
+
+# SQLite Database Backups
+backend/db_before_postgresql.sqlite3
+backend/sqlite_data.json
+backend/sqlite_data_clean.json
+
+# Environment secrets
+.env.*
+!.env.example

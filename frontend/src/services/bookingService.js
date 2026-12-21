@@ -4,20 +4,20 @@ import api from "./api";
 export async function createBooking(bookingData) {
   try {
 
-    // Send ride booking data to Django Backend
     const response = await api.post("/api/rides/", {
       pickup_location: bookingData.pickup,
       drop_location: bookingData.drop,
       distance: Number(bookingData.distance),
       fare: Number(bookingData.fare),
+      vehicle_type: bookingData.vehicle,
+      base_fare: Number(bookingData.baseFare),
       status: "Pending"
     });
 
-    // Return backend response with existing frontend details
     return {
       ...bookingData,
       ...response.data,
-      bookingId: bookingData.bookingId,
+      bookingId: `RN${response.data.id}`,
       success: true
     };
 

@@ -5,7 +5,8 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  useNavigate
+  useNavigate,
+  useLocation
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -21,10 +22,28 @@ import api, { testBackendConnection } from "./services/api";
 
 import "./App.css";
 
+// Tamil Nadu date format
+const formatBookingDate = (date) => {
+  return new Date(date).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  });
+};
+
+// Tamil Nadu time format (IST)
+const formatBookingTime = (date) => {
+  return new Date(date).toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+};
 
 // Home Page
 function Home({ onBookingConfirmed, backendStatus }) {
-
   return (
     <div>
       <Navbar />
@@ -44,9 +63,7 @@ function Home({ onBookingConfirmed, backendStatus }) {
       </div>
 
       <section className="hero" id="home">
-
         <div className="hero-content">
-
           <h1>
             Book Your Bike Ride
             <br />
@@ -65,7 +82,6 @@ function Home({ onBookingConfirmed, backendStatus }) {
           >
             Find a Ride →
           </button>
-
         </div>
 
         <div className="hero-image">
@@ -73,55 +89,44 @@ function Home({ onBookingConfirmed, backendStatus }) {
           <div className="scooter">🛵</div>
           <div className="location">📍</div>
         </div>
-
       </section>
 
       <div id="booking">
         <RideForm onBookingConfirmed={onBookingConfirmed} />
       </div>
-
     </div>
   );
 }
 
-
 // Login Page
 function LoginPage() {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Login />
-
     </div>
   );
 }
 
-
 // Register Page
 function RegisterPage() {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Register />
-
     </div>
   );
 }
-
 
 // Ride History Page
 function HistoryPage({
@@ -130,12 +135,10 @@ function HistoryPage({
   onDeleteBooking,
   onCompleteBooking
 }) {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
@@ -146,52 +149,43 @@ function HistoryPage({
         onDeleteBooking={onDeleteBooking}
         onCompleteBooking={onCompleteBooking}
       />
-
     </div>
   );
 }
 
-
 // Dashboard Page
 function DashboardPage() {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Dashboard />
-
     </div>
   );
 }
 
-
 // Profile Page
 function ProfilePage() {
-
   const navigate = useNavigate();
 
   return (
     <div>
-
       <button onClick={() => navigate("/")}>
         Back to Home
       </button>
 
       <Profile />
-
     </div>
   );
 }
 
-
 // Main App Content
 function AppContent() {
+  const location = useLocation();
 
   const [backendStatus, setBackendStatus] = useState(
     "Connecting..."
@@ -205,10 +199,8 @@ function AppContent() {
     );
   });
 
-
   // Test Backend Connection
   useEffect(() => {
-
     testBackendConnection()
       .then((data) => {
         setBackendStatus("Connected - " + data.message);
@@ -217,15 +209,11 @@ function AppContent() {
         console.error("Backend Connection Error:", error);
         setBackendStatus("Connection Failed");
       });
-
   }, []);
-
 
   // Fetch Logged-in User's Rides from Django
   useEffect(() => {
-
     const fetchRides = async () => {
-
       const token = localStorage.getItem("access");
 
       if (!token) {
@@ -234,11 +222,9 @@ function AppContent() {
       }
 
       try {
-
         const response = await api.get("/api/rides/");
 
         const rides = response.data.map((ride) => ({
-
           id: ride.id,
           bookingId: `RN${ride.id}`,
 
@@ -250,37 +236,38 @@ function AppContent() {
 
           status: ride.status,
 
-          vehicle: "Not Available",
-          baseFare: "Not Available",
-          bookingDate: "Not Available",
-          bookingTime: "Not Available"
+          vehicle: ride.vehicle_type || "Not Available",
 
+          baseFare: ride.base_fare ?? "Not Available",
+
+          bookingDate: ride.created_at
+            ? formatBookingDate(ride.created_at)
+            : "Not Available",
+
+          bookingTime: ride.created_at
+            ? formatBookingTime(ride.created_at)
+            : "Not Available"
         }));
 
         setBookings(rides);
 
       } catch (error) {
-
         console.error(
           "Failed to fetch rides:",
           error.response?.data || error.message
         );
-
       }
     };
 
     fetchRides();
 
-  }, []);
-
+  }, [location.pathname]);
 
   // Confirm New Booking
   const handleBookingConfirmed = async (newBooking) => {
-
     const result = await createBooking(newBooking);
 
     setBookingNumber((previousNumber) => {
-
       const updatedNumber = previousNumber + 1;
 
       localStorage.setItem(
@@ -292,7 +279,6 @@ function AppContent() {
     });
 
     const savedRide = {
-
       ...result,
 
       id: result.id,
@@ -304,8 +290,19 @@ function AppContent() {
       distance: result.distance,
       fare: result.fare,
 
-      status: result.status
+      status: result.status,
 
+      vehicle: result.vehicle_type || result.vehicle || "Not Available",
+
+      baseFare: result.base_fare ?? result.baseFare ?? "Not Available",
+
+      bookingDate: result.created_at
+        ? formatBookingDate(result.created_at)
+        : "Not Available",
+
+      bookingTime: result.created_at
+        ? formatBookingTime(result.created_at)
+        : "Not Available"
     };
 
     setBookings((previousBookings) => [
@@ -316,10 +313,8 @@ function AppContent() {
     return savedRide;
   };
 
-
   // Cancel Booking - Update Django Database
   const handleCancelBooking = async (bookingId) => {
-
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
     );
@@ -330,7 +325,6 @@ function AppContent() {
     }
 
     try {
-
       const response = await api.patch(
         `/api/rides/${ride.id}/`,
         {
@@ -352,21 +346,17 @@ function AppContent() {
       alert("Booking Cancelled Successfully!");
 
     } catch (error) {
-
       console.error(
         "Cancel Booking Error:",
         error.response?.data || error.message
       );
 
       alert("Unable to cancel booking. Please try again.");
-
     }
   };
 
-
   // Complete Ride - Update Django Database
   const handleCompleteBooking = async (bookingId) => {
-
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
     );
@@ -377,7 +367,6 @@ function AppContent() {
     }
 
     try {
-
       const response = await api.patch(
         `/api/rides/${ride.id}/`,
         {
@@ -399,21 +388,17 @@ function AppContent() {
       alert("Ride Completed Successfully!");
 
     } catch (error) {
-
       console.error(
         "Complete Ride Error:",
         error.response?.data || error.message
       );
 
       alert("Unable to complete ride. Please try again.");
-
     }
   };
 
-
   // Delete Booking - Delete from Django Database
   const handleDeleteBooking = async (bookingId) => {
-
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
     );
@@ -424,7 +409,6 @@ function AppContent() {
     }
 
     try {
-
       await api.delete(
         `/api/rides/delete/${ride.id}/`
       );
@@ -438,22 +422,17 @@ function AppContent() {
       alert("Booking Deleted Successfully!");
 
     } catch (error) {
-
       console.error(
         "Delete Booking Error:",
         error.response?.data || error.message
       );
 
       alert("Unable to delete booking. Please try again.");
-
     }
   };
 
-
   return (
-
     <Routes>
-
       <Route
         path="/"
         element={
@@ -495,22 +474,16 @@ function AppContent() {
         path="/profile"
         element={<ProfilePage />}
       />
-
     </Routes>
-
   );
 }
 
-
 // Main App
 function App() {
-
   return (
-
     <BrowserRouter>
       <AppContent />
     </BrowserRouter>
-
   );
 }
 

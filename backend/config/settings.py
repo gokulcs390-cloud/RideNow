@@ -6,12 +6,19 @@ Django settings for config project.
 from pathlib import Path
 from datetime import timedelta
 
+import os
+from dotenv import load_dotenv
+
 # Build paths inside the project
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+load_dotenv(BASE_DIR / ".env")
 
 # SECURITY
-SECRET_KEY = 'django-insecure-0o1r2@i&tabp^+!2*x-#9xnnnox@ps@az!1pwc(+dshj23#!v_'
+SECRET_KEY = os.getenv("SECRET_KEY")
+
+if not SECRET_KEY:
+    raise ValueError("SECRET_KEY is missing from .env file")
 
 DEBUG = True
 
@@ -107,8 +114,12 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv('DB_NAME'),
+        'USER': os.getenv('DB_USER'),
+        'PASSWORD': os.getenv('DB_PASSWORD'),
+        'HOST': os.getenv('DB_HOST'),
+        'PORT': os.getenv('DB_PORT'),
     }
 }
 
