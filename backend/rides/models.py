@@ -5,11 +5,22 @@ from django.contrib.auth.models import User
 
 class Ride(models.Model):
 
+    # Customer who booked the ride
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         null=True,
-        blank=True
+        blank=True,
+        related_name="booked_rides"
+    )
+
+    # Driver assigned to this ride
+    driver = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_rides"
     )
 
     pickup_location = models.CharField(max_length=200)

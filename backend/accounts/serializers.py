@@ -74,3 +74,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'phone',
             'role'
         ]
+
+        # Prevent unauthorized role and user ID changes
+        read_only_fields = [
+            'id',
+            'user',
+            'role'
+        ]
