@@ -12,6 +12,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         min_length=8
     )
 
+    role = serializers.ChoiceField(
+        choices=UserProfile.ROLE_CHOICES,
+        default='customer',
+        write_only=True
+    )
+
     class Meta:
         model = User
 
@@ -19,10 +25,22 @@ class RegisterSerializer(serializers.ModelSerializer):
             'id',
             'username',
             'email',
-            'password'
+            'password',
+            'role'
         ]
 
+    def validate_email(self, value):
+
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError(
+                "Email already registered."
+            )
+
+        return value
+
     def create(self, validated_data):
+
+        role = validated_data.pop('role', 'customer')
 
         user = User.objects.create_user(
             username=validated_data['username'],
@@ -35,7 +53,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             user=user,
             username=user.username,
             email=user.email,
-            phone=''
+            phone='',
+            role=role
         )
 
         return user
@@ -52,5 +71,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'user',
             'username',
             'email',
-            'phone'
+            'phone',
+            'role'
         ]
