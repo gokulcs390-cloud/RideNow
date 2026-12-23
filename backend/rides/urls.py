@@ -1,4 +1,3 @@
-
 from django.urls import path
 from . import views
 
@@ -29,6 +28,13 @@ urlpatterns = [
         name='dashboard_statistics'
     ),
 
+    # Admin Driver Search API
+    path(
+        'api/admin/drivers/',
+        views.search_drivers,
+        name='search_drivers'
+    ),
+
     # Admin Driver Assignment API
     path(
         'api/admin/rides/<int:ride_id>/assign-driver/',
@@ -36,6 +42,7 @@ urlpatterns = [
         name='assign_driver'
     ),
 
+    # Driver Assigned Rides API
     path(
         'api/driver/rides/',
         views.driver_assigned_rides,

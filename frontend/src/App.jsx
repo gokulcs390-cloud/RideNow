@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 
 import {
@@ -41,6 +40,32 @@ const formatBookingTime = (date) => {
     hour12: true
   });
 };
+
+// Convert backend ride data into frontend format
+const formatRide = (ride) => ({
+  id: ride.id,
+  bookingId: `RN${ride.id}`,
+
+  pickup: ride.pickup_location,
+  drop: ride.drop_location,
+
+  distance: ride.distance,
+  fare: ride.fare,
+
+  status: ride.status,
+
+  vehicle: ride.vehicle_type || "Not Available",
+
+  baseFare: ride.base_fare ?? "Not Available",
+
+  bookingDate: ride.created_at
+    ? formatBookingDate(ride.created_at)
+    : "Not Available",
+
+  bookingTime: ride.created_at
+    ? formatBookingTime(ride.created_at)
+    : "Not Available"
+});
 
 // Home Page
 function Home({ onBookingConfirmed, backendStatus }) {
@@ -133,7 +158,14 @@ function HistoryPage({
   bookings,
   onCancelBooking,
   onDeleteBooking,
-  onCompleteBooking
+  onCompleteBooking,
+  pagination,
+  currentPage,
+  onPageChange,
+  activeStatus,
+  onStatusChange,
+  ordering,
+  onOrderingChange
 }) {
   const navigate = useNavigate();
 
@@ -148,6 +180,13 @@ function HistoryPage({
         onCancelBooking={onCancelBooking}
         onDeleteBooking={onDeleteBooking}
         onCompleteBooking={onCompleteBooking}
+        pagination={pagination}
+        currentPage={currentPage}
+        onPageChange={onPageChange}
+        activeStatus={activeStatus}
+        onStatusChange={onStatusChange}
+        ordering={ordering}
+        onOrderingChange={onOrderingChange}
       />
     </div>
   );
@@ -193,6 +232,21 @@ function AppContent() {
 
   const [bookings, setBookings] = useState([]);
 
+  // Pagination state
+  const [ridePage, setRidePage] = useState(1);
+
+  const [ridePagination, setRidePagination] = useState({
+    count: 0,
+    next: null,
+    previous: null
+  });
+
+  // Status filter state
+  const [rideStatus, setRideStatus] = useState("All");
+
+  // Ordering state
+  const [rideOrdering, setRideOrdering] = useState("-created_at");
+
   const [bookingNumber, setBookingNumber] = useState(() => {
     return Number(
       localStorage.getItem("ridenowBookingNumber") || 1000
@@ -218,38 +272,45 @@ function AppContent() {
 
       if (!token) {
         setBookings([]);
+
+        setRidePagination({
+          count: 0,
+          next: null,
+          previous: null
+        });
+
         return;
       }
 
       try {
-        const response = await api.get("/api/rides/");
+        // Backend API query parameters
+        const params = {
+          page: ridePage,
+          ordering: rideOrdering
+        };
 
-        const rides = response.data.map((ride) => ({
-          id: ride.id,
-          bookingId: `RN${ride.id}`,
+        // Add status only when a specific status is selected
+        if (rideStatus !== "All") {
+          params.status = rideStatus;
+        }
 
-          pickup: ride.pickup_location,
-          drop: ride.drop_location,
+        const response = await api.get("/api/rides/", {
+          params
+        });
 
-          distance: ride.distance,
-          fare: ride.fare,
-
-          status: ride.status,
-
-          vehicle: ride.vehicle_type || "Not Available",
-
-          baseFare: ride.base_fare ?? "Not Available",
-
-          bookingDate: ride.created_at
-            ? formatBookingDate(ride.created_at)
-            : "Not Available",
-
-          bookingTime: ride.created_at
-            ? formatBookingTime(ride.created_at)
-            : "Not Available"
-        }));
+        // Extract rides from paginated response
+        const rides = response.data.results.map((ride) =>
+          formatRide(ride)
+        );
 
         setBookings(rides);
+
+        // Save pagination information
+        setRidePagination({
+          count: response.data.count,
+          next: response.data.next,
+          previous: response.data.previous
+        });
 
       } catch (error) {
         console.error(
@@ -261,7 +322,29 @@ function AppContent() {
 
     fetchRides();
 
-  }, [location.pathname]);
+  }, [
+    location.pathname,
+    ridePage,
+    rideStatus,
+    rideOrdering
+  ]);
+
+  // Handle status filter change
+  const handleStatusChange = (status) => {
+    setRideStatus(status);
+    setRidePage(1);
+  };
+
+  // Handle ordering change
+  const handleOrderingChange = (value) => {
+    setRideOrdering(value);
+    setRidePage(1);
+  };
+
+  // Handle pagination
+  const handlePageChange = (page) => {
+    setRidePage(page);
+  };
 
   // Confirm New Booking
   const handleBookingConfirmed = async (newBooking) => {
@@ -279,6 +362,7 @@ function AppContent() {
     });
 
     const savedRide = {
+      ...formatRide(result),
       ...result,
 
       id: result.id,
@@ -292,9 +376,15 @@ function AppContent() {
 
       status: result.status,
 
-      vehicle: result.vehicle_type || result.vehicle || "Not Available",
+      vehicle:
+        result.vehicle_type ||
+        result.vehicle ||
+        "Not Available",
 
-      baseFare: result.base_fare ?? result.baseFare ?? "Not Available",
+      baseFare:
+        result.base_fare ??
+        result.baseFare ??
+        "Not Available",
 
       bookingDate: result.created_at
         ? formatBookingDate(result.created_at)
@@ -306,8 +396,8 @@ function AppContent() {
     };
 
     setBookings((previousBookings) => [
-      ...previousBookings,
-      savedRide
+      savedRide,
+      ...previousBookings
     ]);
 
     return savedRide;
@@ -461,6 +551,13 @@ function AppContent() {
             onCancelBooking={handleCancelBooking}
             onDeleteBooking={handleDeleteBooking}
             onCompleteBooking={handleCompleteBooking}
+            pagination={ridePagination}
+            currentPage={ridePage}
+            onPageChange={handlePageChange}
+            activeStatus={rideStatus}
+            onStatusChange={handleStatusChange}
+            ordering={rideOrdering}
+            onOrderingChange={handleOrderingChange}
           />
         }
       />

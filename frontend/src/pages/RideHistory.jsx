@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import BookingDetails from "../components/BookingDetails";
 
@@ -6,9 +5,15 @@ function RideHistory({
   bookings,
   onCancelBooking,
   onDeleteBooking,
-  onCompleteBooking
+  onCompleteBooking,
+  pagination,
+  currentPage,
+  onPageChange,
+  activeStatus,
+  onStatusChange,
+  ordering,
+  onOrderingChange
 }) {
-  const [activeFilter, setActiveFilter] = useState("All");
   const [searchId, setSearchId] = useState("");
   const [searchResult, setSearchResult] = useState(null);
   const [searchAttempted, setSearchAttempted] = useState(false);
@@ -25,17 +30,6 @@ function RideHistory({
     setSearchResult(result || null);
     setSearchAttempted(true);
   };
-
-  // Filter bookings
-  const filteredRides = searchAttempted
-    ? searchResult
-      ? [searchResult]
-      : []
-    : activeFilter === "All"
-      ? bookings
-      : bookings.filter(
-          (ride) => ride.status === activeFilter
-        );
 
   // Display individual booking
   const renderBooking = (ride) => (
@@ -110,7 +104,7 @@ function RideHistory({
     </div>
   );
 
-  // Open booking details page
+  // Open booking details
   if (selectedBooking) {
     return (
       <BookingDetails
@@ -119,6 +113,18 @@ function RideHistory({
       />
     );
   }
+
+  // Search result or current backend page rides
+  const displayedRides = searchAttempted
+    ? searchResult
+      ? [searchResult]
+      : []
+    : bookings;
+
+  // Calculate total pages
+  const totalPages = Math.ceil(
+    (pagination?.count || 0) / 5
+  );
 
   return (
     <div className="ride-history-container">
@@ -153,28 +159,97 @@ function RideHistory({
         <p>No Booking Found. Please check your Booking ID.</p>
       )}
 
-      {/* Booking Status Filters */}
+      {/* Status Filters and Ordering */}
       {!searchAttempted && (
-        <div className="ride-filter-buttons">
-          {["All", "Completed", "Cancelled", "Pending"].map(
-            (status) => (
-              <button
-                key={status}
-                onClick={() => setActiveFilter(status)}
-              >
-                {status}
-              </button>
-            )
-          )}
-        </div>
+        <>
+          <div className="ride-filter-buttons">
+            {["All", "Completed", "Cancelled", "Pending"].map(
+              (status) => (
+                <button
+                  key={status}
+                  onClick={() => onStatusChange(status)}
+                  disabled={activeStatus === status}
+                >
+                  {status}
+                </button>
+              )
+            )}
+          </div>
+
+          {/* Ordering */}
+          <div className="ride-ordering">
+            <label htmlFor="ride-ordering">
+              Sort Rides:
+            </label>
+
+            <select
+              id="ride-ordering"
+              value={ordering}
+              onChange={(e) => onOrderingChange(e.target.value)}
+            >
+              <option value="-created_at">
+                Newest First
+              </option>
+
+              <option value="created_at">
+                Oldest First
+              </option>
+
+              <option value="fare">
+                Lowest Fare
+              </option>
+
+              <option value="-fare">
+                Highest Fare
+              </option>
+
+              <option value="distance">
+                Shortest Distance
+              </option>
+
+              <option value="-distance">
+                Longest Distance
+              </option>
+            </select>
+          </div>
+        </>
       )}
 
       {/* Booking List */}
       <div className="ride-list">
-        {filteredRides.length > 0
-          ? filteredRides.map((ride) => renderBooking(ride))
-          : !searchAttempted && <p>No Rides Found</p>}
+        {displayedRides.length > 0 ? (
+          displayedRides.map((ride) => renderBooking(ride))
+        ) : (
+          <p>No Rides Found</p>
+        )}
       </div>
+
+      {/* Pagination */}
+      {!searchAttempted && pagination?.count > 0 && (
+        <div className="ride-pagination">
+          <p>
+            Total Rides: {pagination.count}
+          </p>
+
+          <p>
+            Page {currentPage} of {totalPages}
+          </p>
+
+          <button
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={!pagination.previous}
+          >
+            Previous
+          </button>
+
+          <button
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={!pagination.next}
+          >
+            Next
+          </button>
+        </div>
+      )}
 
       {/* Show All Rides */}
       {searchAttempted && (
@@ -183,7 +258,6 @@ function RideHistory({
             setSearchId("");
             setSearchResult(null);
             setSearchAttempted(false);
-            setActiveFilter("All");
           }}
         >
           Show All Rides

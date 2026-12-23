@@ -1,9 +1,9 @@
-
 import json
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
+from django.db.models import Q
 
 from rest_framework.decorators import (
     api_view,
@@ -19,6 +19,7 @@ from accounts.models import UserProfile
 
 from .serializers import RideSerializer
 from .models import Ride
+from .pagination import RidePagination
 
 
 # Home API
@@ -181,7 +182,6 @@ def delete_ride(request, ride_id):
 @permission_classes([IsAuthenticated])
 def ride_api_list(request):
 
-    # Verify customer role
     is_customer = UserProfile.objects.filter(
         user=request.user,
         role='customer'
@@ -195,19 +195,72 @@ def ride_api_list(request):
             status=403
         )
 
+    # GET - Filtered, ordered and paginated ride history
     if request.method == 'GET':
 
         rides = Ride.objects.filter(
             user=request.user
         ).select_related('user')
 
-        serializer = RideSerializer(
+        # Status filtering
+        status = request.query_params.get('status')
+
+        allowed_statuses = [
+            'Pending',
+            'Completed',
+            'Cancelled'
+        ]
+
+        if status:
+            if status not in allowed_statuses:
+                return Response(
+                    {"error": "Invalid ride status."},
+                    status=400
+                )
+
+            rides = rides.filter(status=status)
+
+        # Ordering
+        ordering = request.query_params.get(
+            'ordering',
+            '-created_at'
+        )
+
+        allowed_ordering = [
+            'created_at',
+            '-created_at',
+            'fare',
+            '-fare',
+            'distance',
+            '-distance'
+        ]
+
+        if ordering not in allowed_ordering:
+            return Response(
+                {"error": "Invalid ordering field."},
+                status=400
+            )
+
+        rides = rides.order_by(ordering)
+
+        # Pagination
+        paginator = RidePagination()
+
+        paginated_rides = paginator.paginate_queryset(
             rides,
+            request
+        )
+
+        serializer = RideSerializer(
+            paginated_rides,
             many=True
         )
 
-        return Response(serializer.data, status=200)
+        return paginator.get_paginated_response(
+            serializer.data
+        )
 
+    # POST - Create new booking
     serializer = RideSerializer(data=request.data)
 
     if serializer.is_valid():
@@ -229,7 +282,6 @@ def ride_api_list(request):
 @permission_classes([IsAuthenticated])
 def ride_api_detail(request, ride_id):
 
-    # Verify customer role
     is_customer = UserProfile.objects.filter(
         user=request.user,
         role='customer'
@@ -278,7 +330,6 @@ def ride_api_detail(request, ride_id):
 @permission_classes([IsAuthenticated])
 def ride_api_delete(request, ride_id):
 
-    # Verify customer role
     is_customer = UserProfile.objects.filter(
         user=request.user,
         role='customer'
@@ -415,7 +466,10 @@ def driver_assigned_rides(request):
 
     rides = Ride.objects.filter(
         driver=profile.user
-    ).select_related('user', 'driver')
+    ).select_related(
+        'user',
+        'driver'
+    ).order_by('-created_at')
 
     serializer = RideSerializer(
         rides,
@@ -426,3 +480,39 @@ def driver_assigned_rides(request):
         serializer.data,
         status=200
     )
+
+
+# Admin - Search Registered Drivers
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def search_drivers(request):
+
+    search_query = request.query_params.get(
+        'search',
+        ''
+    ).strip()
+
+    drivers = UserProfile.objects.filter(
+        role='driver'
+    ).select_related('user')
+
+    if search_query:
+        drivers = drivers.filter(
+            Q(username__icontains=search_query) |
+            Q(email__icontains=search_query) |
+            Q(phone__icontains=search_query) |
+            Q(user__username__icontains=search_query) |
+            Q(user__email__icontains=search_query)
+        )
+
+    data = []
+
+    for driver in drivers:
+        data.append({
+            "id": driver.user_id,
+            "username": driver.username,
+            "email": driver.email,
+            "phone": driver.phone
+        })
+
+    return Response(data, status=200)
