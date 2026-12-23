@@ -1,7 +1,7 @@
-
-from rest_framework import serializers
+﻿from rest_framework import serializers
 from django.contrib.auth.models import User
 from .models import UserProfile
+from .validators import validate_phone
 
 
 # User Registration Serializer
@@ -48,7 +48,6 @@ class RegisterSerializer(serializers.ModelSerializer):
             password=validated_data['password']
         )
 
-        # Automatically create user profile
         UserProfile.objects.create(
             user=user,
             username=user.username,
@@ -63,6 +62,13 @@ class RegisterSerializer(serializers.ModelSerializer):
 # User Profile Serializer
 class UserProfileSerializer(serializers.ModelSerializer):
 
+    phone = serializers.CharField(
+        max_length=15,
+        required=False,
+        allow_blank=True,
+        validators=[validate_phone]
+    )
+
     class Meta:
         model = UserProfile
 
@@ -75,7 +81,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'role'
         ]
 
-        # Prevent unauthorized role and user ID changes
         read_only_fields = [
             'id',
             'user',
