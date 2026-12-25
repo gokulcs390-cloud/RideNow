@@ -1,3 +1,4 @@
+
 import json
 
 from django.http import JsonResponse
@@ -263,17 +264,13 @@ def ride_api_list(request):
     # POST - Create new booking
     serializer = RideSerializer(data=request.data)
 
-    if serializer.is_valid():
-        serializer.save(user=request.user)
+    serializer.is_valid(raise_exception=True)
 
-        return Response(
-            serializer.data,
-            status=201
-        )
+    serializer.save(user=request.user)
 
     return Response(
-        serializer.errors,
-        status=400
+        serializer.data,
+        status=201
     )
 
 
@@ -311,17 +308,13 @@ def ride_api_detail(request, ride_id):
         partial=(request.method == 'PATCH')
     )
 
-    if serializer.is_valid():
-        serializer.save()
+    serializer.is_valid(raise_exception=True)
 
-        return Response(
-            serializer.data,
-            status=200
-        )
+    serializer.save()
 
     return Response(
-        serializer.errors,
-        status=400
+        serializer.data,
+        status=200
     )
 
 
