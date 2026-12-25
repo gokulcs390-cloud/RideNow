@@ -1,7 +1,7 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const [username, setUsername] = useState("");
@@ -9,6 +9,7 @@ function Login() {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -29,14 +30,9 @@ function Login() {
         }
       );
 
-      // Save JWT tokens
-      localStorage.setItem(
-        "access",
-        response.data.access
-      );
-
-      localStorage.setItem(
-        "refresh",
+      // Update authentication state
+      login(
+        response.data.access,
         response.data.refresh
       );
 

@@ -1,35 +1,16 @@
-
-import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
   const navigate = useNavigate();
 
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    Boolean(localStorage.getItem("access"))
-  );
+  const { isLoggedIn, logout } = useAuth();
 
   async function handleLogout() {
-    const refreshToken = localStorage.getItem("refresh");
+    await logout();
 
-    try {
-      if (refreshToken) {
-        await api.post("/api/accounts/logout/", {
-          refresh: refreshToken,
-        });
-      }
-    } catch (error) {
-      console.error("Logout API Error:", error);
-    } finally {
-      // Clear local session even if backend is unavailable
-      localStorage.removeItem("access");
-      localStorage.removeItem("refresh");
-
-      setIsLoggedIn(false);
-      alert("Logged out successfully!");
-      navigate("/login");
-    }
+    alert("Logged out successfully!");
+    navigate("/login");
   }
 
   return (

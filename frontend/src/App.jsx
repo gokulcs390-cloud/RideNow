@@ -10,6 +10,8 @@ import {
 
 import Navbar from "./components/Navbar";
 import RideForm from "./components/RideForm";
+import ProtectedRoute from "./components/ProtectedRoute";
+
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RideHistory from "./pages/RideHistory";
@@ -31,7 +33,7 @@ const formatBookingDate = (date) => {
   });
 };
 
-// Tamil Nadu time format (IST)
+// Tamil Nadu time format
 const formatBookingTime = (date) => {
   return new Date(date).toLocaleTimeString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -41,27 +43,20 @@ const formatBookingTime = (date) => {
   });
 };
 
-// Convert backend ride data into frontend format
+// Convert backend ride data
 const formatRide = (ride) => ({
   id: ride.id,
   bookingId: `RN${ride.id}`,
-
   pickup: ride.pickup_location,
   drop: ride.drop_location,
-
   distance: ride.distance,
   fare: ride.fare,
-
   status: ride.status,
-
   vehicle: ride.vehicle_type || "Not Available",
-
   baseFare: ride.base_fare ?? "Not Available",
-
   bookingDate: ride.created_at
     ? formatBookingDate(ride.created_at)
     : "Not Available",
-
   bookingTime: ride.created_at
     ? formatBookingTime(ride.created_at)
     : "Not Available"
@@ -232,7 +227,6 @@ function AppContent() {
 
   const [bookings, setBookings] = useState([]);
 
-  // Pagination state
   const [ridePage, setRidePage] = useState(1);
 
   const [ridePagination, setRidePagination] = useState({
@@ -241,10 +235,8 @@ function AppContent() {
     previous: null
   });
 
-  // Status filter state
   const [rideStatus, setRideStatus] = useState("All");
 
-  // Ordering state
   const [rideOrdering, setRideOrdering] = useState("-created_at");
 
   const [bookingNumber, setBookingNumber] = useState(() => {
@@ -265,7 +257,7 @@ function AppContent() {
       });
   }, []);
 
-  // Fetch Logged-in User's Rides from Django
+  // Fetch Logged-in User's Rides
   useEffect(() => {
     const fetchRides = async () => {
       const token = localStorage.getItem("access");
@@ -283,13 +275,11 @@ function AppContent() {
       }
 
       try {
-        // Backend API query parameters
         const params = {
           page: ridePage,
           ordering: rideOrdering
         };
 
-        // Add status only when a specific status is selected
         if (rideStatus !== "All") {
           params.status = rideStatus;
         }
@@ -298,14 +288,12 @@ function AppContent() {
           params
         });
 
-        // Extract rides from paginated response
         const rides = response.data.results.map((ride) =>
           formatRide(ride)
         );
 
         setBookings(rides);
 
-        // Save pagination information
         setRidePagination({
           count: response.data.count,
           next: response.data.next,
@@ -329,19 +317,16 @@ function AppContent() {
     rideOrdering
   ]);
 
-  // Handle status filter change
   const handleStatusChange = (status) => {
     setRideStatus(status);
     setRidePage(1);
   };
 
-  // Handle ordering change
   const handleOrderingChange = (value) => {
     setRideOrdering(value);
     setRidePage(1);
   };
 
-  // Handle pagination
   const handlePageChange = (page) => {
     setRidePage(page);
   };
@@ -373,7 +358,6 @@ function AppContent() {
 
       distance: result.distance,
       fare: result.fare,
-
       status: result.status,
 
       vehicle:
@@ -403,7 +387,7 @@ function AppContent() {
     return savedRide;
   };
 
-  // Cancel Booking - Update Django Database
+  // Cancel Booking
   const handleCancelBooking = async (bookingId) => {
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
@@ -445,7 +429,7 @@ function AppContent() {
     }
   };
 
-  // Complete Ride - Update Django Database
+  // Complete Ride
   const handleCompleteBooking = async (bookingId) => {
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
@@ -487,7 +471,7 @@ function AppContent() {
     }
   };
 
-  // Delete Booking - Delete from Django Database
+  // Delete Booking
   const handleDeleteBooking = async (bookingId) => {
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
@@ -523,6 +507,7 @@ function AppContent() {
 
   return (
     <Routes>
+      {/* Public Routes */}
       <Route
         path="/"
         element={
@@ -543,34 +528,37 @@ function AppContent() {
         element={<RegisterPage />}
       />
 
-      <Route
-        path="/history"
-        element={
-          <HistoryPage
-            bookings={bookings}
-            onCancelBooking={handleCancelBooking}
-            onDeleteBooking={handleDeleteBooking}
-            onCompleteBooking={handleCompleteBooking}
-            pagination={ridePagination}
-            currentPage={ridePage}
-            onPageChange={handlePageChange}
-            activeStatus={rideStatus}
-            onStatusChange={handleStatusChange}
-            ordering={rideOrdering}
-            onOrderingChange={handleOrderingChange}
-          />
-        }
-      />
+      {/* Protected Routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route
+          path="/history"
+          element={
+            <HistoryPage
+              bookings={bookings}
+              onCancelBooking={handleCancelBooking}
+              onDeleteBooking={handleDeleteBooking}
+              onCompleteBooking={handleCompleteBooking}
+              pagination={ridePagination}
+              currentPage={ridePage}
+              onPageChange={handlePageChange}
+              activeStatus={rideStatus}
+              onStatusChange={handleStatusChange}
+              ordering={rideOrdering}
+              onOrderingChange={handleOrderingChange}
+            />
+          }
+        />
 
-      <Route
-        path="/dashboard"
-        element={<DashboardPage />}
-      />
+        <Route
+          path="/dashboard"
+          element={<DashboardPage />}
+        />
 
-      <Route
-        path="/profile"
-        element={<ProfilePage />}
-      />
+        <Route
+          path="/profile"
+          element={<ProfilePage />}
+        />
+      </Route>
     </Routes>
   );
 }
