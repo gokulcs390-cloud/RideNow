@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'rest_framework_simplejwt.token_blacklist',
+    'drf_spectacular',
 
     # RideNow Apps
     'accounts',
@@ -56,6 +57,18 @@ REST_FRAMEWORK = {
     ],
 
     'EXCEPTION_HANDLER': 'config.exceptions.custom_exception_handler',
+
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+
+# Swagger / OpenAPI Configuration
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'RideNow API',
+    'DESCRIPTION': 'API documentation for RideNow ride booking platform.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 
@@ -86,7 +99,6 @@ MIDDLEWARE = [
 
 # CORS Configuration
 
-# CORS Configuration
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
@@ -176,6 +188,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
 
 # =====================================
 # DJANGO LOGGING CONFIGURATION
