@@ -23,6 +23,36 @@ from .models import Ride
 from .pagination import RidePagination
 
 
+# =====================================
+# CONSISTENT ERROR RESPONSE HELPERS
+# =====================================
+
+def api_error_response(message, status_code):
+    return Response(
+        {
+            "success": False,
+            "message": message,
+            "errors": {
+                "detail": message
+            }
+        },
+        status=status_code
+    )
+
+
+def legacy_error_response(message, status_code):
+    return JsonResponse(
+        {
+            "success": False,
+            "message": message,
+            "errors": {
+                "detail": message
+            }
+        },
+        status=status_code
+    )
+
+
 # Home API
 def home(request):
     data = {
@@ -68,9 +98,9 @@ def ride_detail(request, ride_id):
         return JsonResponse(data)
 
     except Ride.DoesNotExist:
-        return JsonResponse(
-            {"error": "Ride not found"},
-            status=404
+        return legacy_error_response(
+            "Ride not found",
+            404
         )
 
 
@@ -99,14 +129,14 @@ def create_ride(request):
             TypeError,
             ValueError
         ):
-            return JsonResponse(
-                {"error": "Invalid ride data"},
-                status=400
+            return legacy_error_response(
+                "Invalid ride data",
+                400
             )
 
-    return JsonResponse(
-        {"error": "Only POST method allowed"},
-        status=405
+    return legacy_error_response(
+        "Only POST method allowed",
+        405
     )
 
 
@@ -131,9 +161,9 @@ def update_ride(request, ride_id):
             })
 
         except Ride.DoesNotExist:
-            return JsonResponse(
-                {"error": "Ride not found"},
-                status=404
+            return legacy_error_response(
+                "Ride not found",
+                404
             )
 
         except (
@@ -142,14 +172,14 @@ def update_ride(request, ride_id):
             TypeError,
             ValueError
         ):
-            return JsonResponse(
-                {"error": "Invalid ride data"},
-                status=400
+            return legacy_error_response(
+                "Invalid ride data",
+                400
             )
 
-    return JsonResponse(
-        {"error": "Only PUT method allowed"},
-        status=405
+    return legacy_error_response(
+        "Only PUT method allowed",
+        405
     )
 
 
@@ -167,14 +197,14 @@ def delete_ride(request, ride_id):
             })
 
         except Ride.DoesNotExist:
-            return JsonResponse(
-                {"error": "Ride not found"},
-                status=404
+            return legacy_error_response(
+                "Ride not found",
+                404
             )
 
-    return JsonResponse(
-        {"error": "Only DELETE method allowed"},
-        status=405
+    return legacy_error_response(
+        "Only DELETE method allowed",
+        405
     )
 
 
@@ -189,11 +219,9 @@ def ride_api_list(request):
     ).exists()
 
     if not is_customer:
-        return Response(
-            {
-                "error": "Only registered customers can access booking API."
-            },
-            status=403
+        return api_error_response(
+            "Only registered customers can access booking API.",
+            403
         )
 
     # GET - Filtered, ordered and paginated ride history
@@ -214,9 +242,9 @@ def ride_api_list(request):
 
         if status:
             if status not in allowed_statuses:
-                return Response(
-                    {"error": "Invalid ride status."},
-                    status=400
+                return api_error_response(
+                    "Invalid ride status.",
+                    400
                 )
 
             rides = rides.filter(status=status)
@@ -237,9 +265,9 @@ def ride_api_list(request):
         ]
 
         if ordering not in allowed_ordering:
-            return Response(
-                {"error": "Invalid ordering field."},
-                status=400
+            return api_error_response(
+                "Invalid ordering field.",
+                400
             )
 
         rides = rides.order_by(ordering)
@@ -285,9 +313,9 @@ def ride_api_detail(request, ride_id):
     ).exists()
 
     if not is_customer:
-        return Response(
-            {"error": "Only registered customers can update bookings."},
-            status=403
+        return api_error_response(
+            "Only registered customers can update bookings.",
+            403
         )
 
     try:
@@ -297,9 +325,9 @@ def ride_api_detail(request, ride_id):
         )
 
     except Ride.DoesNotExist:
-        return Response(
-            {"error": "Ride not found"},
-            status=404
+        return api_error_response(
+            "Ride not found",
+            404
         )
 
     serializer = RideSerializer(
@@ -329,9 +357,9 @@ def ride_api_delete(request, ride_id):
     ).exists()
 
     if not is_customer:
-        return Response(
-            {"error": "Only registered customers can delete bookings."},
-            status=403
+        return api_error_response(
+            "Only registered customers can delete bookings.",
+            403
         )
 
     try:
@@ -341,9 +369,9 @@ def ride_api_delete(request, ride_id):
         )
 
     except Ride.DoesNotExist:
-        return Response(
-            {"error": "Ride not found"},
-            status=404
+        return api_error_response(
+            "Ride not found",
+            404
         )
 
     ride.delete()
@@ -393,18 +421,18 @@ def assign_driver(request, ride_id):
     driver_id = request.data.get('driver_id')
 
     if not driver_id:
-        return Response(
-            {"error": "Driver ID is required"},
-            status=400
+        return api_error_response(
+            "Driver ID is required",
+            400
         )
 
     try:
         ride = Ride.objects.get(id=ride_id)
 
     except Ride.DoesNotExist:
-        return Response(
-            {"error": "Ride not found"},
-            status=404
+        return api_error_response(
+            "Ride not found",
+            404
         )
 
     try:
@@ -416,11 +444,9 @@ def assign_driver(request, ride_id):
         )
 
     except UserProfile.DoesNotExist:
-        return Response(
-            {
-                "error": "Invalid driver ID. User is not a registered driver."
-            },
-            status=400
+        return api_error_response(
+            "Invalid driver ID. User is not a registered driver.",
+            400
         )
 
     ride.driver = driver_profile.user
@@ -450,11 +476,9 @@ def driver_assigned_rides(request):
         )
 
     except UserProfile.DoesNotExist:
-        return Response(
-            {
-                "error": "Only registered drivers can access assigned rides."
-            },
-            status=403
+        return api_error_response(
+            "Only registered drivers can access assigned rides.",
+            403
         )
 
     rides = Ride.objects.filter(
