@@ -1,72 +1,120 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
+  TextInput,
+  Pressable,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 
 export default function App() {
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState('');
+
+  const handleSubmit = () => {
+    if (!email.trim() || !password.trim()) {
+      alert('Please enter email and password');
+      return;
+    }
+
+    if (!isLogin && !username.trim()) {
+      alert('Please enter your name');
+      return;
+    }
+
+    alert(isLogin ? 'Login button pressed!' : 'Registration button pressed!');
+  };
+
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>RideNow</Text>
-        <Text style={styles.subtitle}>
-          Your ride, your choice!
-        </Text>
-      </View>
-
-      <Text style={styles.heading}>
-        Responsive Booking Layout
-      </Text>
-
-      <Text style={styles.sectionTitle}>
-        Choose Your Ride
-      </Text>
-
-      <View style={styles.vehicleContainer}>
-        <View style={styles.vehicleCard}>
-          <Text style={styles.vehicleEmoji}>🏍️</Text>
-          <Text style={styles.vehicleName}>Bike</Text>
-          <Text style={styles.fare}>₹50 onwards</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Text style={styles.logo}>RideNow</Text>
+          <Text style={styles.subtitle}>
+            Your ride, your choice!
+          </Text>
         </View>
 
-        <View style={styles.vehicleCard}>
-          <Text style={styles.vehicleEmoji}>🛺</Text>
-          <Text style={styles.vehicleName}>Auto</Text>
-          <Text style={styles.fare}>₹100 onwards</Text>
-        </View>
+        <View style={styles.card}>
+          <Text style={styles.title}>
+            {isLogin ? 'Welcome Back!' : 'Create Account'}
+          </Text>
 
-        <View style={styles.vehicleCard}>
-          <Text style={styles.vehicleEmoji}>🚗</Text>
-          <Text style={styles.vehicleName}>Car</Text>
-          <Text style={styles.fare}>₹200 onwards</Text>
-        </View>
+          <Text style={styles.description}>
+            {isLogin
+              ? 'Login to continue your journey'
+              : 'Register to start your journey'}
+          </Text>
 
-        <View style={styles.vehicleCard}>
-          <Text style={styles.vehicleEmoji}>🚙</Text>
-          <Text style={styles.vehicleName}>Premium</Text>
-          <Text style={styles.fare}>₹300 onwards</Text>
-        </View>
-      </View>
+          {!isLogin && (
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your name"
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="words"
+            />
+          )}
 
-      <Text style={styles.sectionTitle}>
-        Booking Details
-      </Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter email address"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
 
-      <View style={styles.bookingContainer}>
-        <View style={styles.locationBox}>
-          <Text style={styles.label}>Pickup Location</Text>
-          <Text style={styles.location}>Enter pickup point</Text>
-        </View>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
 
-        <View style={styles.locationBox}>
-          <Text style={styles.label}>Drop Location</Text>
-          <Text style={styles.location}>Enter destination</Text>
+          <Pressable
+            style={({ pressed }) => [
+              styles.button,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={handleSubmit}
+          >
+            <Text style={styles.buttonText}>
+              {isLogin ? 'Login' : 'Register'}
+            </Text>
+          </Pressable>
+
+          <View style={styles.switchContainer}>
+            <Text style={styles.switchText}>
+              {isLogin
+                ? "Don't have an account? "
+                : 'Already have an account? '}
+            </Text>
+
+            <Pressable
+              onPress={() => setIsLogin(!isLogin)}
+            >
+              <Text style={styles.switchButton}>
+                {isLogin ? 'Register' : 'Login'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -74,81 +122,80 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F7FA',
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     padding: 20,
   },
   header: {
-    marginTop: 45,
+    alignItems: 'center',
     marginBottom: 30,
   },
-  title: {
-    fontSize: 28,
+  logo: {
+    fontSize: 34,
     fontWeight: 'bold',
     color: '#2563EB',
   },
   subtitle: {
     fontSize: 14,
-    color: '#555555',
+    color: '#666666',
     marginTop: 5,
   },
-  heading: {
-    fontSize: 22,
+  card: {
+    backgroundColor: '#FFFFFF',
+    padding: 22,
+    borderRadius: 16,
+    elevation: 4,
+  },
+  title: {
+    fontSize: 25,
     fontWeight: 'bold',
-    marginBottom: 20,
     color: '#222222',
+    textAlign: 'center',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    marginTop: 15,
-  },
-  vehicleContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  vehicleCard: {
-    width: '47%',
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 12,
-    alignItems: 'center',
-    elevation: 3,
-  },
-  vehicleEmoji: {
-    fontSize: 35,
-    marginBottom: 10,
-  },
-  vehicleName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2563EB',
-  },
-  fare: {
-    fontSize: 13,
-    color: '#16A34A',
-    marginTop: 8,
-  },
-  bookingContainer: {
-    flexDirection: 'column',
-    gap: 12,
-    marginBottom: 30,
-  },
-  locationBox: {
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 12,
-    elevation: 2,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#2563EB',
-  },
-  location: {
+  description: {
     fontSize: 14,
     color: '#777777',
-    marginTop: 10,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 25,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 10,
+    padding: 14,
+    fontSize: 15,
+    marginBottom: 15,
+    backgroundColor: '#FFFFFF',
+  },
+  button: {
+    backgroundColor: '#2563EB',
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 5,
+  },
+  buttonPressed: {
+    opacity: 0.7,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+  switchContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 22,
+    flexWrap: 'wrap',
+  },
+  switchText: {
+    color: '#555555',
+  },
+  switchButton: {
+    color: '#2563EB',
+    fontWeight: 'bold',
   },
 });
