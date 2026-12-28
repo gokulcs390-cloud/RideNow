@@ -7,7 +7,6 @@ import {
 } from "../services/profileService";
 
 function Profile() {
-
   const [profile, setProfile] = useState({
     username: "",
     email: "",
@@ -17,13 +16,10 @@ function Profile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Fetch User Profile
+  // Fetch logged-in user's profile
   useEffect(() => {
-
     async function fetchProfile() {
-
       try {
-
         const data = await getUserProfile();
 
         setProfile({
@@ -33,29 +29,22 @@ function Profile() {
         });
 
       } catch (error) {
-
         console.error("Profile Fetch Error:", error);
         alert("Unable to load profile!");
 
       } finally {
-
         setLoading(false);
-
       }
     }
 
     fetchProfile();
-
   }, []);
 
-
-  // Update Profile
+  // Update profile
   async function handleUpdate(e) {
-
     e.preventDefault();
 
     try {
-
       setSaving(true);
 
       const response = await updateUserProfile({
@@ -64,38 +53,51 @@ function Profile() {
         phone: profile.phone
       });
 
-      setProfile(response.data);
+      // Backend returns profile inside response.data
+      const updatedProfile = response.data;
 
-      alert("Profile Updated Successfully!");
+      setProfile({
+        username: updatedProfile.username || "",
+        email: updatedProfile.email || "",
+        phone: updatedProfile.phone || ""
+      });
+
+      alert(
+        response.message || "Profile Updated Successfully!"
+      );
 
     } catch (error) {
+      console.error(
+        "Profile Update Error:",
+        error.response?.data || error.message
+      );
 
-      console.error("Profile Update Error:", error);
-      alert("Profile update failed!");
+      const errorData = error.response?.data;
+
+      if (errorData?.phone) {
+        alert("Phone: " + errorData.phone[0]);
+      } else {
+        alert(
+          errorData?.message || "Profile update failed!"
+        );
+      }
 
     } finally {
-
       setSaving(false);
-
     }
   }
-
 
   if (loading) {
     return <h2>Loading Profile...</h2>;
   }
 
-
   return (
-
     <div className="profile-container">
-
       <h1>My Profile</h1>
 
       <p>View and update your RideNow account details.</p>
 
       <form onSubmit={handleUpdate}>
-
         <label>Username</label>
 
         <input
@@ -109,7 +111,6 @@ function Profile() {
           }
           required
         />
-
 
         <label>Email</label>
 
@@ -125,7 +126,6 @@ function Profile() {
           required
         />
 
-
         <label>Phone Number</label>
 
         <input
@@ -139,17 +139,11 @@ function Profile() {
           }
         />
 
-
         <button type="submit" disabled={saving}>
-
           {saving ? "Updating..." : "Update Profile"}
-
         </button>
-
       </form>
-
     </div>
-
   );
 }
 
