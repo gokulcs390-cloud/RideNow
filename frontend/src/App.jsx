@@ -65,8 +65,6 @@ const formatRide = (ride) => ({
 
 // Home Page
 function Home({ onBookingConfirmed, backendStatus }) {
-
-  // Day 44: Parent component address states
   const [pickup, setPickup] = useState("");
   const [drop, setDrop] = useState("");
 
@@ -166,6 +164,7 @@ function HistoryPage({
   onCancelBooking,
   onDeleteBooking,
   onCompleteBooking,
+  onViewDetails,
   pagination,
   currentPage,
   onPageChange,
@@ -187,6 +186,7 @@ function HistoryPage({
         onCancelBooking={onCancelBooking}
         onDeleteBooking={onDeleteBooking}
         onCompleteBooking={onCompleteBooking}
+        onViewDetails={onViewDetails}
         pagination={pagination}
         currentPage={currentPage}
         onPageChange={onPageChange}
@@ -399,6 +399,15 @@ function AppContent() {
     return savedRide;
   };
 
+  // Day 47 - Fetch individual booking details from backend
+  const handleViewBookingDetails = async (ride) => {
+    const response = await api.get(
+      `/api/rides/${ride.id}/`
+    );
+
+    return formatRide(response.data);
+  };
+
   // Cancel Booking
   const handleCancelBooking = async (bookingId) => {
     const ride = bookings.find(
@@ -550,6 +559,7 @@ function AppContent() {
               onCancelBooking={handleCancelBooking}
               onDeleteBooking={handleDeleteBooking}
               onCompleteBooking={handleCompleteBooking}
+              onViewDetails={handleViewBookingDetails}
               pagination={ridePagination}
               currentPage={ridePage}
               onPageChange={handlePageChange}

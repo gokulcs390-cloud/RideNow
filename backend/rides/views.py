@@ -302,8 +302,8 @@ def ride_api_list(request):
     )
 
 
-# Customer - Update own ride only
-@api_view(['PUT', 'PATCH'])
+# Customer - View and update own ride only
+@api_view(['GET', 'PUT', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def ride_api_detail(request, ride_id):
 
@@ -314,7 +314,7 @@ def ride_api_detail(request, ride_id):
 
     if not is_customer:
         return api_error_response(
-            "Only registered customers can update bookings.",
+            "Only registered customers can access booking details.",
             403
         )
 
@@ -330,6 +330,16 @@ def ride_api_detail(request, ride_id):
             404
         )
 
+    # GET - Retrieve individual booking details
+    if request.method == 'GET':
+        serializer = RideSerializer(ride)
+
+        return Response(
+            serializer.data,
+            status=200
+        )
+
+    # PUT/PATCH - Update existing booking
     serializer = RideSerializer(
         ride,
         data=request.data,

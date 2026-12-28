@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import BookingDetails from "../components/BookingDetails";
 
@@ -6,6 +7,7 @@ function RideHistory({
   onCancelBooking,
   onDeleteBooking,
   onCompleteBooking,
+  onViewDetails,
   pagination,
   currentPage,
   onPageChange,
@@ -18,6 +20,8 @@ function RideHistory({
   const [searchResult, setSearchResult] = useState(null);
   const [searchAttempted, setSearchAttempted] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [loadingBookingId, setLoadingBookingId] = useState(null);
+  const [detailsError, setDetailsError] = useState("");
 
   // Search booking using Booking ID
   const searchBooking = () => {
@@ -29,6 +33,27 @@ function RideHistory({
 
     setSearchResult(result || null);
     setSearchAttempted(true);
+  };
+
+  // Fetch individual booking details from backend
+  const handleViewDetails = async (ride) => {
+    setLoadingBookingId(ride.bookingId);
+    setDetailsError("");
+
+    try {
+      const bookingDetails = await onViewDetails(ride);
+
+      setSelectedBooking(bookingDetails);
+
+    } catch (error) {
+      console.error("Booking Details Error:", error);
+
+      setDetailsError(
+        "Unable to load booking details. Please try again."
+      );
+    } finally {
+      setLoadingBookingId(null);
+    }
   };
 
   // Display individual booking
@@ -62,8 +87,13 @@ function RideHistory({
 
       <p>Status: {ride.status}</p>
 
-      <button onClick={() => setSelectedBooking(ride)}>
-        View Details
+      <button
+        onClick={() => handleViewDetails(ride)}
+        disabled={loadingBookingId !== null}
+      >
+        {loadingBookingId === ride.bookingId
+          ? "Loading..."
+          : "View Details"}
       </button>
 
       {ride.status === "Pending" && (
@@ -109,7 +139,10 @@ function RideHistory({
     return (
       <BookingDetails
         booking={selectedBooking}
-        onBack={() => setSelectedBooking(null)}
+        onBack={() => {
+          setSelectedBooking(null);
+          setDetailsError("");
+        }}
       />
     );
   }
@@ -157,6 +190,12 @@ function RideHistory({
 
       {searchAttempted && !searchResult && (
         <p>No Booking Found. Please check your Booking ID.</p>
+      )}
+
+      {detailsError && (
+        <p style={{ color: "red" }}>
+          {detailsError}
+        </p>
       )}
 
       {/* Status Filters and Ordering */}
