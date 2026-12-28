@@ -4,12 +4,15 @@ import FareDisplay from "./FareDisplay";
 import BookingConfirmation from "./BookingConfirmation";
 import RideOptions from "./RideOptions";
 
-function RideForm({ onBookingConfirmed }) {
+function RideForm({
+  pickup,
+  setPickup,
+  drop,
+  setDrop,
+  onBookingConfirmed
+}) {
 
-  const [pickup, setPickup] = useState("");
-  const [drop, setDrop] = useState("");
   const [distance, setDistance] = useState("");
-
   const [selectedRide, setSelectedRide] = useState(null);
 
   const [fare, setFare] = useState(null);
@@ -49,7 +52,6 @@ function RideForm({ onBookingConfirmed }) {
       return;
     }
 
-    // Sample vehicle-wise pricing
     const perKmRates = {
       Bike: 12,
       Auto: 15,
@@ -64,7 +66,6 @@ function RideForm({ onBookingConfirmed }) {
     setBookingConfirmed(false);
   };
 
-
   // Confirm Booking
   const confirmBooking = async () => {
 
@@ -75,8 +76,8 @@ function RideForm({ onBookingConfirmed }) {
     try {
 
       const newBooking = {
-        pickup: pickup,
-        drop: drop,
+        pickup: pickup.trim(),
+        drop: drop.trim(),
         distance: Number(distance),
         vehicle: selectedRide.name,
         baseFare: selectedRide.price,
@@ -101,7 +102,6 @@ function RideForm({ onBookingConfirmed }) {
     }
   };
 
-
   // Reset Booking
   const resetBooking = () => {
 
@@ -113,7 +113,6 @@ function RideForm({ onBookingConfirmed }) {
     setBookingConfirmed(false);
     setBookingId("");
   };
-
 
   return (
     <section className="booking-section">
@@ -176,7 +175,6 @@ function RideForm({ onBookingConfirmed }) {
 
         {fare !== null && (
           <>
-
             <FareDisplay
               pickup={pickup}
               drop={drop}
@@ -203,7 +201,6 @@ function RideForm({ onBookingConfirmed }) {
                 onBookAnother={resetBooking}
               />
             )}
-
           </>
         )}
 

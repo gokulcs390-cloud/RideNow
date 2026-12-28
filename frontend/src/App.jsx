@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 
 import {
@@ -64,6 +65,11 @@ const formatRide = (ride) => ({
 
 // Home Page
 function Home({ onBookingConfirmed, backendStatus }) {
+
+  // Day 44: Parent component address states
+  const [pickup, setPickup] = useState("");
+  const [drop, setDrop] = useState("");
+
   return (
     <div>
       <Navbar />
@@ -112,7 +118,13 @@ function Home({ onBookingConfirmed, backendStatus }) {
       </section>
 
       <div id="booking">
-        <RideForm onBookingConfirmed={onBookingConfirmed} />
+        <RideForm
+          pickup={pickup}
+          setPickup={setPickup}
+          drop={drop}
+          setDrop={setDrop}
+          onBookingConfirmed={onBookingConfirmed}
+        />
       </div>
     </div>
   );
