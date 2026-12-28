@@ -94,7 +94,7 @@ function Home({ onBookingConfirmed, backendStatus }) {
             Easily with <span>RideNow</span>
           </h1>
 
-          <p>Fast • Affordable • Reliable</p>
+          <p>Fast â€¢ Affordable â€¢ Reliable</p>
 
           <button
             className="ride-btn"
@@ -104,14 +104,14 @@ function Home({ onBookingConfirmed, backendStatus }) {
               });
             }}
           >
-            Find a Ride →
+            Find a Ride â†’
           </button>
         </div>
 
         <div className="hero-image">
-          <div className="city">🏙️</div>
-          <div className="scooter">🛵</div>
-          <div className="location">📍</div>
+          <div className="city">ðŸ™ï¸</div>
+          <div className="scooter">ðŸ›µ</div>
+          <div className="location">ðŸ“</div>
         </div>
       </section>
 
@@ -408,7 +408,7 @@ function AppContent() {
     return formatRide(response.data);
   };
 
-  // Cancel Booking
+  // Day 49 - Cancel Booking using dedicated backend endpoint
   const handleCancelBooking = async (bookingId) => {
     const ride = bookings.find(
       (item) => item.bookingId === bookingId
@@ -420,25 +420,41 @@ function AppContent() {
     }
 
     try {
-      const response = await api.patch(
-        `/api/rides/${ride.id}/`,
-        {
-          status: "Cancelled"
-        }
+      const response = await api.post(
+        `/api/rides/cancel/${ride.id}/`
       );
+
+      const updatedStatus = response.data.ride.status;
 
       setBookings((previousBookings) =>
         previousBookings.map((item) =>
           item.id === ride.id
             ? {
                 ...item,
-                status: response.data.status
+                status: updatedStatus
               }
             : item
         )
       );
 
-      alert("Booking Cancelled Successfully!");
+      // If Pending filter is active, remove the cancelled ride
+      if (rideStatus === "Pending") {
+        setBookings((previousBookings) =>
+          previousBookings.filter(
+            (item) => item.id !== ride.id
+          )
+        );
+
+        setRidePagination((previousPagination) => ({
+          ...previousPagination,
+          count: Math.max(0, previousPagination.count - 1)
+        }));
+      }
+
+      alert(
+        response.data.message ||
+        "Booking Cancelled Successfully!"
+      );
 
     } catch (error) {
       console.error(
@@ -446,7 +462,13 @@ function AppContent() {
         error.response?.data || error.message
       );
 
-      alert("Unable to cancel booking. Please try again.");
+      const errorMessage =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.response?.data?.detail ||
+        "Unable to cancel booking. Please try again.";
+
+      alert(errorMessage);
     }
   };
 

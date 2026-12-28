@@ -1,3 +1,4 @@
+
 from django.urls import path
 from . import views
 
@@ -19,6 +20,13 @@ urlpatterns = [
         'api/rides/delete/<int:ride_id>/',
         views.ride_api_delete,
         name='ride_api_delete'
+    ),
+
+    # Day 49 - Cancel Ride API
+    path(
+        'api/rides/cancel/<int:ride_id>/',
+        views.cancel_ride,
+        name='cancel_ride'
     ),
 
     # Admin Dashboard API

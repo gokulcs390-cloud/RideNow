@@ -339,6 +339,25 @@ def ride_api_detail(request, ride_id):
             status=200
         )
 
+    # Validate status changes
+    requested_status = request.data.get('status')
+
+    if (
+        requested_status is not None
+        and requested_status != ride.status
+    ):
+
+        # Only Pending -> Completed is allowed here.
+        # Cancellation must use the dedicated cancel endpoint.
+        if not (
+            ride.status == "Pending"
+            and requested_status == "Completed"
+        ):
+            return api_error_response(
+                "Invalid ride status change. Only Pending rides can be completed here. Use the cancellation endpoint to cancel a booking.",
+                400
+            )
+
     # PUT/PATCH - Update existing booking
     serializer = RideSerializer(
         ride,
@@ -388,6 +407,58 @@ def ride_api_delete(request, ride_id):
 
     return Response(
         {"message": "Ride deleted successfully"},
+        status=200
+    )
+
+
+# =====================================
+# DAY 49 - CUSTOMER RIDE CANCELLATION
+# =====================================
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def cancel_ride(request, ride_id):
+
+    is_customer = UserProfile.objects.filter(
+        user=request.user,
+        role='customer'
+    ).exists()
+
+    if not is_customer:
+        return api_error_response(
+            "Only registered customers can cancel bookings.",
+            403
+        )
+
+    try:
+        ride = Ride.objects.get(
+            id=ride_id,
+            user=request.user
+        )
+
+    except Ride.DoesNotExist:
+        return api_error_response(
+            "Ride not found",
+            404
+        )
+
+    # Only Pending rides can be cancelled
+    if ride.status != "Pending":
+        return api_error_response(
+            f"Cannot cancel a ride with status '{ride.status}'. Only Pending rides can be cancelled.",
+            400
+        )
+
+    ride.status = "Cancelled"
+    ride.save(update_fields=['status'])
+
+    serializer = RideSerializer(ride)
+
+    return Response(
+        {
+            "message": "Ride cancelled successfully.",
+            "ride": serializer.data
+        },
         status=200
     )
 
