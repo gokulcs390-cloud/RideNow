@@ -1,11 +1,9 @@
 
-function FareDisplay({ pickup, drop, distance, fare }) {
-  const baseFare = 30;
+function FareDisplay({ pickup, drop, distance, fare, baseFare }) {
   const distanceFare = fare - baseFare;
 
   return (
     <div className="fare-display">
-
       <h2>Ride Fare Details</h2>
 
       <p>Pickup: {pickup}</p>
@@ -13,11 +11,9 @@ function FareDisplay({ pickup, drop, distance, fare }) {
       <p>Distance: {distance} KM</p>
 
       <p>Base Fare: ₹{baseFare}</p>
-
       <p>Distance Fare: ₹{distanceFare}</p>
 
       <h3>Total Fare: ₹{fare}</h3>
-
     </div>
   );
 }

@@ -11,25 +11,20 @@ function RideForm({
   setDrop,
   onBookingConfirmed
 }) {
-
   const [distance, setDistance] = useState("");
   const [selectedRide, setSelectedRide] = useState(null);
-
   const [fare, setFare] = useState(null);
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [bookingId, setBookingId] = useState("");
   const [isBooking, setIsBooking] = useState(false);
 
-  // Vehicle Selection
   const handleRideSelected = (ride) => {
     setSelectedRide(ride);
     setFare(null);
     setBookingConfirmed(false);
   };
 
-  // Calculate Fare
   const calculateFare = () => {
-
     if (!selectedRide) {
       alert("Please select a ride first");
       return;
@@ -58,23 +53,20 @@ function RideForm({
       Car: 20
     };
 
-    const perKmRate = perKmRates[selectedRide.name];
+    const baseFare = selectedRide.price;
+    const distanceFare = km * perKmRates[selectedRide.name];
+    const totalFare = baseFare + distanceFare;
 
-    const total = selectedRide.price + (km * perKmRate);
-
-    setFare(total);
+    setFare(totalFare);
     setBookingConfirmed(false);
   };
 
-  // Confirm Booking
   const confirmBooking = async () => {
-
     if (isBooking) return;
 
     setIsBooking(true);
 
     try {
-
       const newBooking = {
         pickup: pickup.trim(),
         drop: drop.trim(),
@@ -89,22 +81,15 @@ function RideForm({
 
       setBookingId(createdBooking.bookingId);
       setBookingConfirmed(true);
-
     } catch (error) {
-
       alert("Booking failed. Please try again.");
       console.error("Booking Error:", error);
-
     } finally {
-
       setIsBooking(false);
-
     }
   };
 
-  // Reset Booking
   const resetBooking = () => {
-
     setPickup("");
     setDrop("");
     setDistance("");
@@ -116,19 +101,13 @@ function RideForm({
 
   return (
     <section className="booking-section">
-
-      <RideOptions
-        onRideSelected={handleRideSelected}
-      />
+      <RideOptions onRideSelected={handleRideSelected} />
 
       <h2>Book Your Ride</h2>
-
       <p>Enter your pickup and destination details</p>
 
       <div className="booking-form">
-
         <label>Pickup Location</label>
-
         <input
           type="text"
           placeholder="Enter pickup location"
@@ -141,7 +120,6 @@ function RideForm({
         />
 
         <label>Drop Location</label>
-
         <input
           type="text"
           placeholder="Enter drop location"
@@ -154,9 +132,10 @@ function RideForm({
         />
 
         <label>Distance (KM)</label>
-
         <input
           type="number"
+          min="0.1"
+          step="0.1"
           placeholder="Enter distance"
           value={distance}
           onChange={(e) => {
@@ -166,10 +145,7 @@ function RideForm({
           }}
         />
 
-        <button
-          onClick={calculateFare}
-          disabled={isBooking}
-        >
+        <button onClick={calculateFare} disabled={isBooking}>
           Calculate Fare
         </button>
 
@@ -180,13 +156,11 @@ function RideForm({
               drop={drop}
               distance={distance}
               fare={fare}
+              baseFare={selectedRide.price}
             />
 
             {!bookingConfirmed && (
-              <button
-                onClick={confirmBooking}
-                disabled={isBooking}
-              >
+              <button onClick={confirmBooking} disabled={isBooking}>
                 {isBooking ? "Confirming..." : "Confirm Booking"}
               </button>
             )}
@@ -203,9 +177,7 @@ function RideForm({
             )}
           </>
         )}
-
       </div>
-
     </section>
   );
 }

@@ -11,15 +11,10 @@ function RideCard({ title, price, description, onSelect, selected }) {
       )}
 
       <h2>{title}</h2>
-
       <p>{description}</p>
-
       <h3>₹{price}</h3>
 
-      <button
-        onClick={onSelect}
-        disabled={selected}
-      >
+      <button onClick={onSelect} disabled={selected}>
         {selected ? "Already Selected" : "Select Ride"}
       </button>
     </div>
