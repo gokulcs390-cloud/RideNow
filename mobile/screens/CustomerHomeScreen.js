@@ -16,6 +16,12 @@ import CustomCard from '../components/CustomCard';
 import RideState from '../components/RideState';
 import theme from '../theme/theme';
 
+import {
+  getAccessToken,
+  getRefreshToken,
+  deleteTokens,
+} from '../services/tokenStorage';
+
 export default function CustomerHomeScreen({ navigation }) {
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,6 +30,8 @@ export default function CustomerHomeScreen({ navigation }) {
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
   const [distance, setDistance] = useState('');
+
+  const [tokenStatus, setTokenStatus] = useState('Checking...');
 
   useEffect(() => {
     const loadRides = async () => {
@@ -41,7 +49,23 @@ export default function CustomerHomeScreen({ navigation }) {
       }
     };
 
+    const verifyTokens = async () => {
+      try {
+        const accessToken = await getAccessToken();
+        const refreshToken = await getRefreshToken();
+
+        if (accessToken && refreshToken) {
+          setTokenStatus('Secure tokens saved successfully');
+        } else {
+          setTokenStatus('Secure tokens not found');
+        }
+      } catch (err) {
+        setTokenStatus('Token verification failed');
+      }
+    };
+
     loadRides();
+    verifyTokens();
   }, []);
 
   const handleBooking = () => {
@@ -94,6 +118,27 @@ export default function CustomerHomeScreen({ navigation }) {
     Alert.alert('Success', 'Booking form validation successful!');
   };
 
+  const handleLogout = async () => {
+    try {
+      const deleted = await deleteTokens();
+
+      if (!deleted) {
+        Alert.alert(
+          'Logout Error',
+          'Unable to remove secure tokens. Please try again.'
+        );
+        return;
+      }
+
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } catch (err) {
+      Alert.alert('Logout Error', 'Unable to logout safely.');
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -111,6 +156,13 @@ export default function CustomerHomeScreen({ navigation }) {
           <Text style={styles.title}>Welcome!</Text>
           <Text style={styles.description}>
             Book your ride quickly and safely.
+          </Text>
+        </CustomCard>
+
+        <CustomCard>
+          <Text style={styles.title}>Secure Storage Status</Text>
+          <Text style={styles.description}>
+            {tokenStatus}
           </Text>
         </CustomCard>
 
@@ -163,7 +215,7 @@ export default function CustomerHomeScreen({ navigation }) {
         <CustomButton
           title="Logout"
           backgroundColor={theme.colors.danger}
-          onPress={() => navigation.navigate('Login')}
+          onPress={handleLogout}
         />
       </ScrollView>
     </KeyboardAvoidingView>

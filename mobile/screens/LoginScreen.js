@@ -8,27 +8,25 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 
 import CustomButton from '../components/CustomButton';
 import CustomInput from '../components/CustomInput';
 import CustomCard from '../components/CustomCard';
 import theme from '../theme/theme';
+import { saveTokens } from '../services/tokenStorage';
+
+const API_URL = 'http://10.77.194.157:8000';
 
 export default function LoginScreen({ navigation }) {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const validateForm = () => {
-    if (!email.trim()) {
-      Alert.alert('Validation Error', 'Please enter your email');
-      return false;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(email.trim())) {
-      Alert.alert('Validation Error', 'Please enter a valid email');
+    if (!username.trim()) {
+      Alert.alert('Validation Error', 'Please enter your username');
       return false;
     }
 
@@ -48,12 +46,70 @@ export default function LoginScreen({ navigation }) {
     return true;
   };
 
-  const handleLogin = () => {
+  const handleLogin = async (role) => {
     if (!validateForm()) {
       return;
     }
 
-    Alert.alert('Success', 'Login validation successful!');
+    try {
+      setLoading(true);
+
+      const response = await fetch(
+        `${API_URL}/api/accounts/login/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username: username.trim(),
+            password: password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || 'Invalid username or password'
+        );
+      }
+
+      if (!data.access || !data.refresh) {
+        throw new Error('Authentication tokens not received');
+      }
+
+      const saved = await saveTokens(
+        data.access,
+        data.refresh
+      );
+
+      if (!saved) {
+        throw new Error('Unable to securely save login tokens');
+      }
+
+      Alert.alert('Success', 'Login successful!');
+
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: role === 'customer'
+              ? 'CustomerHome'
+              : 'DriverHome',
+          },
+        ],
+      });
+
+    } catch (error) {
+      Alert.alert(
+        'Login Failed',
+        error.message || 'Unable to connect to server'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -75,10 +131,10 @@ export default function LoginScreen({ navigation }) {
           </Text>
 
           <CustomInput
-            placeholder="Email address"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
+            placeholder="Username"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
           />
 
           <CustomInput
@@ -88,16 +144,25 @@ export default function LoginScreen({ navigation }) {
             secureTextEntry
           />
 
-          <CustomButton
-            title="Login as Customer"
-            onPress={handleLogin}
-          />
+          {loading ? (
+            <ActivityIndicator
+              size="large"
+              color={theme.colors.primary}
+            />
+          ) : (
+            <>
+              <CustomButton
+                title="Login as Customer"
+                onPress={() => handleLogin('customer')}
+              />
 
-          <CustomButton
-            title="Login as Driver"
-            backgroundColor={theme.colors.secondary}
-            onPress={handleLogin}
-          />
+              <CustomButton
+                title="Login as Driver"
+                backgroundColor={theme.colors.secondary}
+                onPress={() => handleLogin('driver')}
+              />
+            </>
+          )}
 
           <Text
             style={styles.registerText}

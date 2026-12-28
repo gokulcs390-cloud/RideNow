@@ -22,10 +22,18 @@ if not SECRET_KEY:
 
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = os.getenv(
-    "ALLOWED_HOSTS",
-    "127.0.0.1,localhost"
-).split(",")
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        "ALLOWED_HOSTS",
+        "127.0.0.1,localhost"
+    ).split(",")
+    if host.strip()
+]
+
+# Allow laptop Wi-Fi IP for mobile testing
+if "10.77.194.157" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("10.77.194.157")
 
 # Application definition
 
@@ -48,7 +56,6 @@ INSTALLED_APPS = [
     'rides',
 ]
 
-
 # Django REST Framework
 
 REST_FRAMEWORK = {
@@ -61,7 +68,6 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
-
 # Swagger / OpenAPI Configuration
 
 SPECTACULAR_SETTINGS = {
@@ -71,14 +77,12 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
 }
 
-
 # JWT Configuration
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(days=7),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
 }
-
 
 # Middleware
 
@@ -96,7 +100,6 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-
 # CORS Configuration
 
 CORS_ALLOWED_ORIGINS = [
@@ -108,9 +111,7 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-
 ROOT_URLCONF = 'config.urls'
-
 
 # Templates
 
@@ -129,9 +130,7 @@ TEMPLATES = [
     },
 ]
 
-
 WSGI_APPLICATION = 'config.wsgi.application'
-
 
 # Database
 
@@ -145,7 +144,6 @@ DATABASES = {
         'PORT': os.getenv('DB_PORT'),
     }
 }
-
 
 # Password validation
 
@@ -164,7 +162,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
 # Internationalization
 
 LANGUAGE_CODE = 'en-us'
@@ -175,11 +172,9 @@ USE_I18N = True
 
 USE_TZ = True
 
-
 # Static files
 
 STATIC_URL = 'static/'
-
 
 # Email
 
@@ -188,7 +183,6 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
-
 
 # =====================================
 # DJANGO LOGGING CONFIGURATION
