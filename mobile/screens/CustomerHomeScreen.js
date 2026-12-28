@@ -1,44 +1,38 @@
 
 import React from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-} from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+
+import CustomButton from '../components/CustomButton';
+import CustomCard from '../components/CustomCard';
+import theme from '../theme/theme';
 
 export default function CustomerHomeScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <Text style={styles.logo}>RideNow</Text>
 
-      <Text style={styles.title}>Customer Dashboard</Text>
-      <Text style={styles.subtitle}>
-        Welcome! Book your ride today.
-      </Text>
+      <Text style={styles.heading}>Customer Dashboard</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.emoji}>🚗</Text>
-        <Text style={styles.cardTitle}>Book Your Ride</Text>
+      <CustomCard>
+        <Text style={styles.title}>Welcome!</Text>
         <Text style={styles.description}>
-          Choose your vehicle and travel safely.
+          Book your ride quickly and safely.
         </Text>
-      </View>
+      </CustomCard>
 
-      <View style={styles.card}>
-        <Text style={styles.emoji}>📋</Text>
-        <Text style={styles.cardTitle}>My Bookings</Text>
-        <Text style={styles.description}>
-          View your ride booking details.
-        </Text>
-      </View>
+      <CustomCard>
+        <Text style={styles.title}>Available Vehicles</Text>
 
-      <Pressable
-        style={styles.button}
+        <Text style={styles.vehicle}>🏍️ Bike</Text>
+        <Text style={styles.vehicle}>🛺 Auto</Text>
+        <Text style={styles.vehicle}>🚗 Car</Text>
+      </CustomCard>
+
+      <CustomButton
+        title="Logout"
+        backgroundColor={theme.colors.danger}
         onPress={() => navigation.navigate('Login')}
-      >
-        <Text style={styles.buttonText}>Logout</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -46,60 +40,36 @@ export default function CustomerHomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FA',
+    backgroundColor: theme.colors.background,
+    padding: theme.spacing.large,
     justifyContent: 'center',
-    padding: 22,
   },
   logo: {
-    fontSize: 32,
+    fontSize: theme.fontSize.title,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: theme.colors.primary,
     textAlign: 'center',
-    marginBottom: 25,
+    marginBottom: theme.spacing.medium,
+  },
+  heading: {
+    fontSize: theme.fontSize.heading,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: theme.spacing.medium,
+    color: theme.colors.black,
   },
   title: {
-    fontSize: 24,
+    fontSize: theme.fontSize.large,
     fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  subtitle: {
-    color: '#777777',
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 25,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 22,
-    borderRadius: 14,
-    marginBottom: 15,
-    alignItems: 'center',
-    elevation: 3,
-  },
-  emoji: {
-    fontSize: 35,
-  },
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    marginTop: 10,
-    color: '#2563EB',
+    color: theme.colors.black,
+    marginBottom: theme.spacing.small,
   },
   description: {
-    color: '#777777',
-    marginTop: 8,
-    textAlign: 'center',
+    fontSize: theme.fontSize.medium,
+    color: theme.colors.gray,
   },
-  button: {
-    backgroundColor: '#DC2626',
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 15,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 16,
+  vehicle: {
+    fontSize: theme.fontSize.medium,
+    paddingVertical: theme.spacing.small,
   },
 });

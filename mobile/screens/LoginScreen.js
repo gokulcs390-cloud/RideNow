@@ -3,10 +3,13 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  Pressable,
   StyleSheet,
 } from 'react-native';
+
+import CustomButton from '../components/CustomButton';
+import CustomInput from '../components/CustomInput';
+import CustomCard from '../components/CustomCard';
+import theme from '../theme/theme';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -15,45 +18,46 @@ export default function LoginScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <Text style={styles.logo}>RideNow</Text>
-      <Text style={styles.title}>Welcome Back!</Text>
-      <Text style={styles.subtitle}>Login to continue your journey</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email address"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+      <CustomCard>
+        <Text style={styles.title}>Welcome Back!</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+        <Text style={styles.subtitle}>
+          Login to continue your journey
+        </Text>
 
-      <Pressable
-        style={styles.button}
-        onPress={() => navigation.navigate('CustomerHome')}
-      >
-        <Text style={styles.buttonText}>Login as Customer</Text>
-      </Pressable>
+        <CustomInput
+          placeholder="Email address"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+        />
 
-      <Pressable
-        style={styles.driverButton}
-        onPress={() => navigation.navigate('DriverHome')}
-      >
-        <Text style={styles.buttonText}>Login as Driver</Text>
-      </Pressable>
+        <CustomInput
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
 
-      <Pressable onPress={() => navigation.navigate('Register')}>
-        <Text style={styles.registerText}>
+        <CustomButton
+          title="Login as Customer"
+          onPress={() => navigation.navigate('CustomerHome')}
+        />
+
+        <CustomButton
+          title="Login as Driver"
+          backgroundColor={theme.colors.secondary}
+          onPress={() => navigation.navigate('DriverHome')}
+        />
+
+        <Text
+          style={styles.registerText}
+          onPress={() => navigation.navigate('Register')}
+        >
           Don't have an account? Register
         </Text>
-      </Pressable>
+      </CustomCard>
     </View>
   );
 }
@@ -61,59 +65,33 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FA',
+    backgroundColor: theme.colors.background,
     justifyContent: 'center',
-    padding: 25,
+    padding: theme.spacing.large,
   },
   logo: {
-    fontSize: 36,
+    fontSize: theme.fontSize.title,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: theme.colors.primary,
     textAlign: 'center',
-    marginBottom: 25,
+    marginBottom: theme.spacing.large,
   },
   title: {
-    fontSize: 25,
+    fontSize: theme.fontSize.heading,
     fontWeight: 'bold',
     textAlign: 'center',
+    color: theme.colors.black,
   },
   subtitle: {
-    color: '#777',
+    color: theme.colors.gray,
     textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 25,
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 15,
-  },
-  button: {
-    backgroundColor: '#2563EB',
-    padding: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  driverButton: {
-    backgroundColor: '#16A34A',
-    padding: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 15,
+    marginTop: theme.spacing.small,
+    marginBottom: theme.spacing.medium,
   },
   registerText: {
-    color: '#2563EB',
+    color: theme.colors.primary,
     textAlign: 'center',
-    marginTop: 25,
+    marginTop: theme.spacing.medium,
     fontWeight: 'bold',
   },
 });

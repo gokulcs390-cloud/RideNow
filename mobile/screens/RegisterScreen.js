@@ -3,10 +3,14 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  Pressable,
   StyleSheet,
+  Alert,
 } from 'react-native';
+
+import CustomButton from '../components/CustomButton';
+import CustomInput from '../components/CustomInput';
+import CustomCard from '../components/CustomCard';
+import theme from '../theme/theme';
 
 export default function RegisterScreen({ navigation }) {
   const [name, setName] = useState('');
@@ -15,53 +19,62 @@ export default function RegisterScreen({ navigation }) {
 
   const handleRegister = () => {
     if (!name.trim() || !email.trim() || !password.trim()) {
-      alert('Please fill all fields');
+      Alert.alert('Error', 'Please fill all fields');
       return;
     }
 
-    alert('Registration UI completed!');
-    navigation.navigate('Login');
+    Alert.alert('Success', 'Registration UI completed!', [
+      {
+        text: 'OK',
+        onPress: () => navigation.navigate('Login'),
+      },
+    ]);
   };
 
   return (
     <View style={styles.container}>
       <Text style={styles.logo}>RideNow</Text>
-      <Text style={styles.title}>Create Account</Text>
-      <Text style={styles.subtitle}>Register to start your journey</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Full Name"
-        value={name}
-        onChangeText={setName}
-      />
+      <CustomCard>
+        <Text style={styles.title}>Create Account</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email Address"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+        <Text style={styles.subtitle}>
+          Register to start your journey
+        </Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+        <CustomInput
+          placeholder="Full Name"
+          value={name}
+          onChangeText={setName}
+          autoCapitalize="words"
+        />
 
-      <Pressable style={styles.button} onPress={handleRegister}>
-        <Text style={styles.buttonText}>Register</Text>
-      </Pressable>
+        <CustomInput
+          placeholder="Email Address"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+        />
 
-      <Pressable onPress={() => navigation.navigate('Login')}>
-        <Text style={styles.loginText}>
+        <CustomInput
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
+
+        <CustomButton
+          title="Register"
+          onPress={handleRegister}
+        />
+
+        <Text
+          style={styles.loginText}
+          onPress={() => navigation.navigate('Login')}
+        >
           Already have an account? Login
         </Text>
-      </Pressable>
+      </CustomCard>
     </View>
   );
 }
@@ -69,52 +82,33 @@ export default function RegisterScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F7FA',
+    backgroundColor: theme.colors.background,
     justifyContent: 'center',
-    padding: 25,
+    padding: theme.spacing.large,
   },
   logo: {
-    fontSize: 36,
+    fontSize: theme.fontSize.title,
     fontWeight: 'bold',
-    color: '#2563EB',
+    color: theme.colors.primary,
     textAlign: 'center',
-    marginBottom: 25,
+    marginBottom: theme.spacing.large,
   },
   title: {
-    fontSize: 25,
+    fontSize: theme.fontSize.heading,
     fontWeight: 'bold',
     textAlign: 'center',
+    color: theme.colors.black,
   },
   subtitle: {
-    color: '#777777',
+    color: theme.colors.gray,
     textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 25,
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 15,
-  },
-  button: {
-    backgroundColor: '#2563EB',
-    padding: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 16,
+    marginTop: theme.spacing.small,
+    marginBottom: theme.spacing.medium,
   },
   loginText: {
-    color: '#2563EB',
+    color: theme.colors.primary,
     textAlign: 'center',
-    marginTop: 25,
+    marginTop: theme.spacing.medium,
     fontWeight: 'bold',
   },
 });
