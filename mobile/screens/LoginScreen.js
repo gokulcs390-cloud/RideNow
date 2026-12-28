@@ -4,6 +4,10 @@ import {
   View,
   Text,
   StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 
 import CustomButton from '../components/CustomButton';
@@ -15,50 +19,95 @@ export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const validateForm = () => {
+    if (!email.trim()) {
+      Alert.alert('Validation Error', 'Please enter your email');
+      return false;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email.trim())) {
+      Alert.alert('Validation Error', 'Please enter a valid email');
+      return false;
+    }
+
+    if (!password.trim()) {
+      Alert.alert('Validation Error', 'Please enter your password');
+      return false;
+    }
+
+    if (password.length < 6) {
+      Alert.alert(
+        'Validation Error',
+        'Password must contain at least 6 characters'
+      );
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleLogin = () => {
+    if (!validateForm()) {
+      return;
+    }
+
+    Alert.alert('Success', 'Login validation successful!');
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.logo}>RideNow</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.logo}>RideNow</Text>
 
-      <CustomCard>
-        <Text style={styles.title}>Welcome Back!</Text>
+        <CustomCard>
+          <Text style={styles.title}>Welcome Back!</Text>
 
-        <Text style={styles.subtitle}>
-          Login to continue your journey
-        </Text>
+          <Text style={styles.subtitle}>
+            Login to continue your journey
+          </Text>
 
-        <CustomInput
-          placeholder="Email address"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-        />
+          <CustomInput
+            placeholder="Email address"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+          />
 
-        <CustomInput
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
+          <CustomInput
+            placeholder="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
 
-        <CustomButton
-          title="Login as Customer"
-          onPress={() => navigation.navigate('CustomerHome')}
-        />
+          <CustomButton
+            title="Login as Customer"
+            onPress={handleLogin}
+          />
 
-        <CustomButton
-          title="Login as Driver"
-          backgroundColor={theme.colors.secondary}
-          onPress={() => navigation.navigate('DriverHome')}
-        />
+          <CustomButton
+            title="Login as Driver"
+            backgroundColor={theme.colors.secondary}
+            onPress={handleLogin}
+          />
 
-        <Text
-          style={styles.registerText}
-          onPress={() => navigation.navigate('Register')}
-        >
-          Don't have an account? Register
-        </Text>
-      </CustomCard>
-    </View>
+          <Text
+            style={styles.registerText}
+            onPress={() => navigation.navigate('Register')}
+          >
+            Don't have an account? Register
+          </Text>
+        </CustomCard>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -66,6 +115,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     padding: theme.spacing.large,
   },

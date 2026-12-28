@@ -1,8 +1,17 @@
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
 
 import CustomButton from '../components/CustomButton';
+import CustomInput from '../components/CustomInput';
 import CustomCard from '../components/CustomCard';
 import RideState from '../components/RideState';
 import theme from '../theme/theme';
@@ -12,16 +21,18 @@ export default function CustomerHomeScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [pickup, setPickup] = useState('');
+  const [drop, setDrop] = useState('');
+  const [distance, setDistance] = useState('');
+
   useEffect(() => {
     const loadRides = async () => {
       try {
         setLoading(true);
         setError('');
 
-        // Simulate API loading for 2 seconds.
         await new Promise(resolve => setTimeout(resolve, 2000));
 
-        // Demo: no rides available.
         setRides([]);
       } catch (err) {
         setError('Unable to load rides. Please try again.');
@@ -33,41 +44,129 @@ export default function CustomerHomeScreen({ navigation }) {
     loadRides();
   }, []);
 
+  const handleBooking = () => {
+    if (!pickup.trim()) {
+      Alert.alert('Validation Error', 'Please enter pickup location');
+      return;
+    }
+
+    if (!drop.trim()) {
+      Alert.alert('Validation Error', 'Please enter drop location');
+      return;
+    }
+
+    if (pickup.trim().toLowerCase() === drop.trim().toLowerCase()) {
+      Alert.alert(
+        'Validation Error',
+        'Pickup and drop locations must be different'
+      );
+      return;
+    }
+
+    if (!distance.trim()) {
+      Alert.alert('Validation Error', 'Please enter distance');
+      return;
+    }
+
+    const distanceValue = Number(distance);
+
+    if (!Number.isFinite(distanceValue) || distanceValue <= 0) {
+      Alert.alert(
+        'Validation Error',
+        'Distance must be a number greater than zero'
+      );
+      return;
+    }
+
+    const newRide = {
+      id: Date.now(),
+      pickup: pickup.trim(),
+      drop: drop.trim(),
+      distance: distanceValue,
+    };
+
+    setRides(previousRides => [...previousRides, newRide]);
+
+    setPickup('');
+    setDrop('');
+    setDistance('');
+
+    Alert.alert('Success', 'Booking form validation successful!');
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.logo}>RideNow</Text>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.logo}>RideNow</Text>
 
-      <Text style={styles.heading}>Customer Dashboard</Text>
+        <Text style={styles.heading}>Customer Dashboard</Text>
 
-      <CustomCard>
-        <Text style={styles.title}>Welcome!</Text>
-        <Text style={styles.description}>
-          Book your ride quickly and safely.
-        </Text>
-      </CustomCard>
-
-      <CustomCard>
-        <Text style={styles.title}>My Rides</Text>
-
-        <RideState
-          loading={loading}
-          error={error}
-          empty={!loading && !error && rides.length === 0}
-        />
-
-        {!loading && !error && rides.length > 0 && (
+        <CustomCard>
+          <Text style={styles.title}>Welcome!</Text>
           <Text style={styles.description}>
-            You have {rides.length} rides.
+            Book your ride quickly and safely.
           </Text>
-        )}
-      </CustomCard>
+        </CustomCard>
 
-      <CustomButton
-        title="Logout"
-        backgroundColor={theme.colors.danger}
-        onPress={() => navigation.navigate('Login')}
-      />
-    </View>
+        <CustomCard>
+          <Text style={styles.title}>Book Your Ride</Text>
+
+          <CustomInput
+            placeholder="Pickup Location"
+            value={pickup}
+            onChangeText={setPickup}
+            autoCapitalize="words"
+          />
+
+          <CustomInput
+            placeholder="Drop Location"
+            value={drop}
+            onChangeText={setDrop}
+            autoCapitalize="words"
+          />
+
+          <CustomInput
+            placeholder="Distance in KM"
+            value={distance}
+            onChangeText={setDistance}
+            keyboardType="decimal-pad"
+          />
+
+          <CustomButton
+            title="Book Ride"
+            onPress={handleBooking}
+          />
+        </CustomCard>
+
+        <CustomCard>
+          <Text style={styles.title}>My Rides</Text>
+
+          <RideState
+            loading={loading}
+            error={error}
+            empty={!loading && !error && rides.length === 0}
+          />
+
+          {!loading && !error && rides.length > 0 && (
+            <Text style={styles.description}>
+              You have {rides.length} demo booking(s).
+            </Text>
+          )}
+        </CustomCard>
+
+        <CustomButton
+          title="Logout"
+          backgroundColor={theme.colors.danger}
+          onPress={() => navigation.navigate('Login')}
+        />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -75,8 +174,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  scrollContent: {
     padding: theme.spacing.large,
-    justifyContent: 'center',
+    paddingBottom: theme.spacing.extraLarge,
   },
   logo: {
     fontSize: theme.fontSize.title,
