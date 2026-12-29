@@ -1,7 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  View,
   Text,
   StyleSheet,
   Alert,
@@ -22,10 +21,17 @@ import {
   deleteTokens,
 } from '../services/tokenStorage';
 
+import { getUserProfile } from '../services/profileService';
+import { getRideHistory } from '../services/rideService';
+
 export default function CustomerHomeScreen({ navigation }) {
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
 
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
@@ -34,14 +40,30 @@ export default function CustomerHomeScreen({ navigation }) {
   const [tokenStatus, setTokenStatus] = useState('Checking...');
 
   useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        setProfileLoading(true);
+        setProfileError('');
+
+        const data = await getUserProfile();
+        setProfile(data);
+      } catch (err) {
+        setProfileError('Unable to load profile details.');
+      } finally {
+        setProfileLoading(false);
+      }
+    };
+
     const loadRides = async () => {
       try {
         setLoading(true);
         setError('');
 
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        const data = await getRideHistory();
 
-        setRides([]);
+        setRides(
+          Array.isArray(data.results) ? data.results : []
+        );
       } catch (err) {
         setError('Unable to load rides. Please try again.');
       } finally {
@@ -64,6 +86,7 @@ export default function CustomerHomeScreen({ navigation }) {
       }
     };
 
+    loadProfile();
     loadRides();
     verifyTokens();
   }, []);
@@ -160,6 +183,38 @@ export default function CustomerHomeScreen({ navigation }) {
         </CustomCard>
 
         <CustomCard>
+          <Text style={styles.title}>My Profile</Text>
+
+          {profileLoading ? (
+            <Text style={styles.description}>
+              Loading profile...
+            </Text>
+          ) : profileError ? (
+            <Text style={styles.error}>
+              {profileError}
+            </Text>
+          ) : profile ? (
+            <>
+              <Text style={styles.description}>
+                Username: {profile.username}
+              </Text>
+
+              <Text style={styles.description}>
+                Email: {profile.email}
+              </Text>
+
+              <Text style={styles.description}>
+                Phone: {profile.phone || 'Not provided'}
+              </Text>
+
+              <Text style={styles.description}>
+                Role: {profile.role}
+              </Text>
+            </>
+          ) : null}
+        </CustomCard>
+
+        <CustomCard>
           <Text style={styles.title}>Secure Storage Status</Text>
           <Text style={styles.description}>
             {tokenStatus}
@@ -206,9 +261,19 @@ export default function CustomerHomeScreen({ navigation }) {
           />
 
           {!loading && !error && rides.length > 0 && (
-            <Text style={styles.description}>
-              You have {rides.length} demo booking(s).
-            </Text>
+            <>
+              {rides.map(ride => (
+                <Text
+                  key={ride.id}
+                  style={styles.description}
+                >
+                  Ride #{ride.id}{'\n'}
+                  {ride.pickup_location} → {ride.drop_location}{'\n'}
+                  {ride.distance} KM | ₹{ride.fare}{'\n'}
+                  Status: {ride.status}
+                </Text>
+              ))}
+            </>
           )}
         </CustomCard>
 
@@ -254,5 +319,10 @@ const styles = StyleSheet.create({
   description: {
     fontSize: theme.fontSize.medium,
     color: theme.colors.gray,
+    marginBottom: theme.spacing.small,
+  },
+  error: {
+    fontSize: theme.fontSize.medium,
+    color: theme.colors.danger,
   },
 });
