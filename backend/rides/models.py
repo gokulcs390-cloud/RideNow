@@ -25,6 +25,28 @@ class Ride(models.Model):
 
     pickup_location = models.CharField(max_length=200)
     drop_location = models.CharField(max_length=200)
+
+    # Day 71 - Pickup and Drop GPS Coordinates
+    pickup_latitude = models.FloatField(
+        null=True,
+        blank=True
+    )
+
+    pickup_longitude = models.FloatField(
+        null=True,
+        blank=True
+    )
+
+    drop_latitude = models.FloatField(
+        null=True,
+        blank=True
+    )
+
+    drop_longitude = models.FloatField(
+        null=True,
+        blank=True
+    )
+
     distance = models.FloatField()
     fare = models.FloatField()
     status = models.CharField(max_length=50, default="Pending")

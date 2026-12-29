@@ -1,3 +1,4 @@
+
 from rest_framework import serializers
 from .models import Ride
 
@@ -12,6 +13,13 @@ class RideSerializer(serializers.ModelSerializer):
             'user',
             'pickup_location',
             'drop_location',
+
+            # Day 71 - GPS Coordinates
+            'pickup_latitude',
+            'pickup_longitude',
+            'drop_latitude',
+            'drop_longitude',
+
             'distance',
             'fare',
             'status',
