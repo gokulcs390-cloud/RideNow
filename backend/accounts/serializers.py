@@ -2,7 +2,7 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
 
-from .models import UserProfile, Vehicle
+from .models import UserProfile, Vehicle, DriverDocument
 from .validators import validate_phone
 
 
@@ -109,4 +109,23 @@ class VehicleSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id',
             'created_at'
+        ]
+
+
+# Day 67 - Driver Document Serializer
+class DriverDocumentSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = DriverDocument
+
+        fields = [
+            'id',
+            'document_type',
+            'document_file',
+            'uploaded_at'
+        ]
+
+        read_only_fields = [
+            'id',
+            'uploaded_at'
         ]

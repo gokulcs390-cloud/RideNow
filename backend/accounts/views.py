@@ -1,7 +1,13 @@
 
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    permission_classes,
+    parser_classes
+)
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser, FormParser
+
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 
@@ -15,10 +21,11 @@ from django.contrib.auth.models import User
 from .serializers import (
     RegisterSerializer,
     UserProfileSerializer,
-    VehicleSerializer
+    VehicleSerializer,
+    DriverDocumentSerializer
 )
 
-from .models import UserProfile, Vehicle
+from .models import UserProfile, Vehicle, DriverDocument
 
 
 # User Registration API
@@ -173,6 +180,121 @@ def driver_vehicle(request):
         )
 
     serializer = VehicleSerializer(vehicle)
+
+    return Response(
+        serializer.data,
+        status=status.HTTP_200_OK
+    )
+
+
+# Day 67 - Driver Document Upload API
+@api_view(['POST', 'GET'])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def driver_document(request):
+
+    # Check whether logged-in user is a driver
+    try:
+        profile = UserProfile.objects.get(user=request.user)
+
+    except UserProfile.DoesNotExist:
+        return Response(
+            {"message": "Driver profile not found."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if profile.role != 'driver':
+        return Response(
+            {
+                "message": "Only registered drivers can upload documents."
+            },
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Upload driver document
+    if request.method == 'POST':
+
+        uploaded_file = request.FILES.get('document_file')
+
+        if not uploaded_file:
+            return Response(
+                {"message": "Please upload a document file."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Allow only PDF, JPG, JPEG and PNG files
+        allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+
+        file_extension = uploaded_file.name.lower().rsplit('.', 1)
+
+        if len(file_extension) < 2:
+            return Response(
+                {"message": "Invalid file format."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        extension = '.' + file_extension[-1]
+
+        if extension not in allowed_extensions:
+            return Response(
+                {
+                    "message": "Only PDF, JPG, JPEG and PNG files are allowed."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Maximum file size: 5 MB
+        if uploaded_file.size > 5 * 1024 * 1024:
+            return Response(
+                {"message": "File size must not exceed 5 MB."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        document_type = request.data.get('document_type')
+
+        # Prevent duplicate document type for the same driver
+        if DriverDocument.objects.filter(
+            driver=request.user,
+            document_type=document_type
+        ).exists():
+
+            return Response(
+                {
+                    "message": "This document type is already uploaded."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        serializer = DriverDocumentSerializer(
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save(driver=request.user)
+
+            return Response(
+                {
+                    "message": "Driver document uploaded successfully!",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Get logged-in driver's uploaded documents
+    documents = DriverDocument.objects.filter(
+        driver=request.user
+    ).order_by('-uploaded_at')
+
+    serializer = DriverDocumentSerializer(
+        documents,
+        many=True
+    )
 
     return Response(
         serializer.data,

@@ -65,3 +65,35 @@ class Vehicle(models.Model):
 
     def __str__(self):
         return f"{self.driver.username} - {self.vehicle_number}"
+
+
+# Day 67 - Driver Document Model
+class DriverDocument(models.Model):
+
+    DOCUMENT_CHOICES = [
+        ('license', 'Driving License'),
+        ('rc', 'Vehicle RC'),
+        ('insurance', 'Vehicle Insurance'),
+    ]
+
+    driver = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='driver_documents'
+    )
+
+    document_type = models.CharField(
+        max_length=20,
+        choices=DOCUMENT_CHOICES
+    )
+
+    document_file = models.FileField(
+        upload_to='driver_documents/'
+    )
+
+    uploaded_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    def __str__(self):
+        return f"{self.driver.username} - {self.document_type}"

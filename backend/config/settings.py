@@ -176,6 +176,13 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Day 67 - Media Configuration
+# Uploaded driver documents will be stored in backend/media/
+
+MEDIA_URL = '/media/'
+
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Email
 
 MAILERS = {

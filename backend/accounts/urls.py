@@ -18,6 +18,13 @@ urlpatterns = [
         name='driver_vehicle'
     ),
 
+    # Day 67 - Driver Document Upload API
+    path(
+        'driver/documents/',
+        views.driver_document,
+        name='driver_document'
+    ),
+
     # Day 33 - User Logout API
     path(
         'logout/',
