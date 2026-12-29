@@ -7,7 +7,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  View,
 } from 'react-native';
+
+import * as Location from 'expo-location';
+import MapView, { Marker } from 'react-native-maps';
 
 import CustomButton from '../components/CustomButton';
 import CustomInput from '../components/CustomInput';
@@ -51,6 +55,13 @@ export default function CustomerHomeScreen({ navigation }) {
   const [bookingLoading, setBookingLoading] = useState(false);
 
   const [tokenStatus, setTokenStatus] = useState('Checking...');
+
+  // Day 72 - Location permission states
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationStatus, setLocationStatus] = useState(
+    'Location permission not requested'
+  );
+  const [currentLocation, setCurrentLocation] = useState(null);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -103,6 +114,52 @@ export default function CustomerHomeScreen({ navigation }) {
     loadRides();
     verifyTokens();
   }, []);
+
+  // Day 72 - Request location permission
+  const handleGetCurrentLocation = async () => {
+    try {
+      setLocationLoading(true);
+      setLocationStatus('Requesting location permission...');
+      setCurrentLocation(null);
+
+      const { status } =
+        await Location.requestForegroundPermissionsAsync();
+
+      if (status !== 'granted') {
+        setLocationStatus('Location permission denied');
+
+        Alert.alert(
+          'Permission Denied',
+          'Location permission denied. Please enable location access in Settings.'
+        );
+
+        return;
+      }
+
+      setLocationStatus('Permission granted. Getting location...');
+
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      setCurrentLocation({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      });
+
+      setLocationStatus('Location permission granted successfully');
+
+    } catch (err) {
+      setLocationStatus('Unable to get current location');
+
+      Alert.alert(
+        'Location Error',
+        'Unable to get your current location. Please try again.'
+      );
+    } finally {
+      setLocationLoading(false);
+    }
+  };
 
   const handleBooking = async () => {
     if (!pickup.trim()) {
@@ -252,6 +309,64 @@ export default function CustomerHomeScreen({ navigation }) {
           <Text style={styles.description}>
             Book your ride quickly and safely.
           </Text>
+        </CustomCard>
+
+        {/* Day 72 - Location Permission */}
+        {/* Day 73 - Current Location Map */}
+        <CustomCard>
+          <Text style={styles.title}>Current Location</Text>
+
+          <Text style={styles.description}>
+            {locationStatus}
+          </Text>
+
+          <CustomButton
+            title={
+              locationLoading
+                ? 'Getting Location...'
+                : 'Get Current Location'
+            }
+            onPress={handleGetCurrentLocation}
+          />
+
+          {currentLocation && (
+            <>
+              <Text style={styles.description}>
+                Latitude: {currentLocation.latitude}
+              </Text>
+
+              <Text style={styles.description}>
+                Longitude: {currentLocation.longitude}
+              </Text>
+
+              <Text style={styles.title}>
+                Your Location on Map
+              </Text>
+
+              <View style={styles.mapContainer}>
+                <MapView
+                  style={styles.map}
+                  region={{
+                    latitude: currentLocation.latitude,
+                    longitude: currentLocation.longitude,
+                    latitudeDelta: 0.01,
+                    longitudeDelta: 0.01,
+                  }}
+                  showsUserLocation={true}
+                  showsMyLocationButton={true}
+                >
+                  <Marker
+                    coordinate={{
+                      latitude: currentLocation.latitude,
+                      longitude: currentLocation.longitude,
+                    }}
+                    title="Your Current Location"
+                    description="You are here"
+                  />
+                </MapView>
+              </View>
+            </>
+          )}
         </CustomCard>
 
         <CustomCard>
@@ -447,5 +562,15 @@ const styles = StyleSheet.create({
   error: {
     fontSize: theme.fontSize.medium,
     color: theme.colors.danger,
+  },
+  mapContainer: {
+    height: 250,
+    width: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginVertical: 10,
+  },
+  map: {
+    flex: 1,
   },
 });
