@@ -1,28 +1,30 @@
 
 import React, { useState } from 'react';
 import {
-  View,
   Text,
   StyleSheet,
   Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 
 import CustomButton from '../components/CustomButton';
 import CustomInput from '../components/CustomInput';
 import CustomCard from '../components/CustomCard';
 import theme from '../theme/theme';
+import api from '../services/api';
 
 export default function RegisterScreen({ navigation }) {
-  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const validateForm = () => {
-    if (!name.trim()) {
-      Alert.alert('Validation Error', 'Please enter your name');
+    if (!username.trim()) {
+      Alert.alert('Validation Error', 'Please enter your username');
       return false;
     }
 
@@ -43,10 +45,10 @@ export default function RegisterScreen({ navigation }) {
       return false;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       Alert.alert(
         'Validation Error',
-        'Password must contain at least 6 characters'
+        'Password must contain at least 8 characters'
       );
       return false;
     }
@@ -54,17 +56,58 @@ export default function RegisterScreen({ navigation }) {
     return true;
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!validateForm()) {
       return;
     }
 
-    Alert.alert('Success', 'Registration validation successful!', [
-      {
-        text: 'OK',
-        onPress: () => navigation.navigate('Login'),
-      },
-    ]);
+    try {
+      setLoading(true);
+
+      const response = await api.post('/api/accounts/register/', {
+        username: username.trim(),
+        email: email.trim().toLowerCase(),
+        password: password,
+        role: 'customer',
+      });
+
+      Alert.alert(
+        'Registration Successful',
+        response.data.message || 'Your account has been created!',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('Login'),
+          },
+        ]
+      );
+
+    } catch (error) {
+      const errorData = error.response?.data;
+
+      let errorMessage = 'Unable to register. Please try again.';
+
+      if (errorData) {
+        if (typeof errorData === 'string') {
+          errorMessage = errorData;
+        } else if (errorData.detail) {
+          errorMessage = errorData.detail;
+        } else {
+          const firstError = Object.values(errorData).flat()[0];
+
+          if (firstError) {
+            errorMessage = String(firstError);
+          }
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('Registration Failed', errorMessage);
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -86,10 +129,10 @@ export default function RegisterScreen({ navigation }) {
           </Text>
 
           <CustomInput
-            placeholder="Full Name"
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
+            placeholder="Username"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
           />
 
           <CustomInput
@@ -97,19 +140,27 @@ export default function RegisterScreen({ navigation }) {
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
+            autoCapitalize="none"
           />
 
           <CustomInput
-            placeholder="Password"
+            placeholder="Password (minimum 8 characters)"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
           />
 
-          <CustomButton
-            title="Register"
-            onPress={handleRegister}
-          />
+          {loading ? (
+            <ActivityIndicator
+              size="large"
+              color={theme.colors.primary}
+            />
+          ) : (
+            <CustomButton
+              title="Register"
+              onPress={handleRegister}
+            />
+          )}
 
           <Text
             style={styles.loginText}
