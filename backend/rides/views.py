@@ -19,7 +19,7 @@ from rest_framework.permissions import (
 from accounts.models import UserProfile, Vehicle
 
 from .serializers import RideSerializer
-from .models import Ride
+from .models import Ride, RideRejection
 from .pagination import RidePagination
 
 
@@ -606,7 +606,7 @@ def search_drivers(request):
 
 
 # =====================================
-# DAY 69 - DRIVER INCOMING REQUESTS API
+# DAY 69 + DAY 70 - DRIVER INCOMING REQUESTS API
 # =====================================
 
 @api_view(['GET'])
@@ -649,6 +649,8 @@ def driver_incoming_requests(request):
         status="Pending",
         driver__isnull=True,
         vehicle_type=vehicle.vehicle_type
+    ).exclude(
+        rejections__driver=request.user
     ).select_related(
         'user'
     ).order_by('-created_at')

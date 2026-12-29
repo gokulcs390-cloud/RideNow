@@ -50,3 +50,39 @@ class Ride(models.Model):
 
     def __str__(self):
         return f"{self.pickup_location} to {self.drop_location}"
+
+
+# =====================================
+# DAY 70 - DRIVER RIDE REJECTION
+# =====================================
+
+class RideRejection(models.Model):
+
+    ride = models.ForeignKey(
+        Ride,
+        on_delete=models.CASCADE,
+        related_name="rejections"
+    )
+
+    driver = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="ride_rejections"
+    )
+
+    rejected_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['ride', 'driver'],
+                name='unique_driver_ride_rejection'
+            )
+        ]
+
+        ordering = ['-rejected_at']
+
+    def __str__(self):
+        return f"Driver {self.driver_id} rejected Ride {self.ride_id}"

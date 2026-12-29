@@ -1,6 +1,7 @@
 
 from django.urls import path
 from . import views
+from . import driver_actions
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -57,9 +58,24 @@ urlpatterns = [
         name='driver_assigned_rides'
     ),
 
+    # Day 69 - Driver Incoming Requests API
     path(
         'api/driver/incoming-requests/',
         views.driver_incoming_requests,
         name='driver_incoming_requests'
+    ),
+
+    # Day 70 - Driver Accept Ride API
+    path(
+        'api/driver/rides/<int:ride_id>/accept/',
+        driver_actions.driver_accept_ride,
+        name='driver_accept_ride'
+    ),
+
+    # Day 70 - Driver Reject Ride API
+    path(
+        'api/driver/rides/<int:ride_id>/reject/',
+        driver_actions.driver_reject_ride,
+        name='driver_reject_ride'
     ),
 ]
