@@ -74,4 +74,10 @@ urlpatterns = [
         name='admin_delete_user'
     ),
 
+    path(
+        'driver/availability/',
+        views.driver_availability,
+        name='driver_availability'
+    ),
+
 ]

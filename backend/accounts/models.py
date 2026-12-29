@@ -32,6 +32,7 @@ class UserProfile(models.Model):
 
 
 # Day 66 - Driver Vehicle Details Model
+# Day 68 - Driver Availability Toggle
 class Vehicle(models.Model):
 
     VEHICLE_CHOICES = [
@@ -60,6 +61,9 @@ class Vehicle(models.Model):
         max_length=30,
         unique=True
     )
+
+    # Day 68 - Driver Online / Offline Status
+    is_available = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -91,9 +95,7 @@ class DriverDocument(models.Model):
         upload_to='driver_documents/'
     )
 
-    uploaded_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.driver.username} - {self.document_type}"

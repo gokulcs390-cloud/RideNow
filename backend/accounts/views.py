@@ -58,11 +58,7 @@ def register_user(request):
 def user_profile(request):
 
     try:
-
-        profile = UserProfile.objects.get(
-            user=request.user
-        )
-
+        profile = UserProfile.objects.get(user=request.user)
         serializer = UserProfileSerializer(profile)
 
         return Response(
@@ -71,7 +67,6 @@ def user_profile(request):
         )
 
     except UserProfile.DoesNotExist:
-
         return Response(
             {"message": "User profile not found!"},
             status=status.HTTP_404_NOT_FOUND
@@ -84,10 +79,7 @@ def user_profile(request):
 def update_user_profile(request):
 
     try:
-
-        profile = UserProfile.objects.get(
-            user=request.user
-        )
+        profile = UserProfile.objects.get(user=request.user)
 
         serializer = UserProfileSerializer(
             profile,
@@ -96,7 +88,6 @@ def update_user_profile(request):
         )
 
         if serializer.is_valid():
-
             serializer.save()
 
             return Response(
@@ -113,7 +104,6 @@ def update_user_profile(request):
         )
 
     except UserProfile.DoesNotExist:
-
         return Response(
             {"message": "User profile not found!"},
             status=status.HTTP_404_NOT_FOUND
@@ -125,7 +115,6 @@ def update_user_profile(request):
 @permission_classes([IsAuthenticated])
 def driver_vehicle(request):
 
-    # Check whether logged-in user is a driver
     try:
         profile = UserProfile.objects.get(user=request.user)
 
@@ -137,11 +126,12 @@ def driver_vehicle(request):
 
     if profile.role != 'driver':
         return Response(
-            {"message": "Only registered drivers can manage vehicle details."},
+            {
+                "message": "Only registered drivers can manage vehicle details."
+            },
             status=status.HTTP_403_FORBIDDEN
         )
 
-    # Register vehicle details
     if request.method == 'POST':
 
         if Vehicle.objects.filter(driver=request.user).exists():
@@ -153,7 +143,6 @@ def driver_vehicle(request):
         serializer = VehicleSerializer(data=request.data)
 
         if serializer.is_valid():
-
             serializer.save(driver=request.user)
 
             return Response(
@@ -169,7 +158,6 @@ def driver_vehicle(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Get logged-in driver's vehicle details
     try:
         vehicle = Vehicle.objects.get(driver=request.user)
 
@@ -187,13 +175,92 @@ def driver_vehicle(request):
     )
 
 
+# Day 68 - Driver Availability Toggle API
+@api_view(['GET', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def driver_availability(request):
+
+    # Check whether logged-in user is a driver
+    try:
+        profile = UserProfile.objects.get(user=request.user)
+
+    except UserProfile.DoesNotExist:
+        return Response(
+            {"message": "Driver profile not found."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if profile.role != 'driver':
+        return Response(
+            {"message": "Only drivers can update availability."},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Get driver's registered vehicle
+    try:
+        vehicle = Vehicle.objects.get(driver=request.user)
+
+    except Vehicle.DoesNotExist:
+        return Response(
+            {"message": "Please register your vehicle first."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Get current availability status
+    if request.method == 'GET':
+
+        return Response(
+            {
+                "message": "Driver availability status retrieved.",
+                "is_available": vehicle.is_available,
+                "status": (
+                    "Online"
+                    if vehicle.is_available
+                    else "Offline"
+                )
+            },
+            status=status.HTTP_200_OK
+        )
+
+    # Update availability status
+    is_available = request.data.get('is_available')
+
+    if not isinstance(is_available, bool):
+        return Response(
+            {
+                "message": "Please provide is_available as true or false."
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    vehicle.is_available = is_available
+
+    vehicle.save(update_fields=['is_available'])
+
+    return Response(
+        {
+            "message": (
+                "Driver is now Online!"
+                if is_available
+                else "Driver is now Offline!"
+            ),
+            "is_available": vehicle.is_available,
+            "status": (
+                "Online"
+                if vehicle.is_available
+                else "Offline"
+            )
+        },
+        status=status.HTTP_200_OK
+    )
+
+
 # Day 67 - Driver Document Upload API
 @api_view(['POST', 'GET'])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def driver_document(request):
 
-    # Check whether logged-in user is a driver
     try:
         profile = UserProfile.objects.get(user=request.user)
 
@@ -211,7 +278,6 @@ def driver_document(request):
             status=status.HTTP_403_FORBIDDEN
         )
 
-    # Upload driver document
     if request.method == 'POST':
 
         uploaded_file = request.FILES.get('document_file')
@@ -222,7 +288,6 @@ def driver_document(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Allow only PDF, JPG, JPEG and PNG files
         allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
 
         file_extension = uploaded_file.name.lower().rsplit('.', 1)
@@ -243,7 +308,6 @@ def driver_document(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Maximum file size: 5 MB
         if uploaded_file.size > 5 * 1024 * 1024:
             return Response(
                 {"message": "File size must not exceed 5 MB."},
@@ -252,7 +316,6 @@ def driver_document(request):
 
         document_type = request.data.get('document_type')
 
-        # Prevent duplicate document type for the same driver
         if DriverDocument.objects.filter(
             driver=request.user,
             document_type=document_type
@@ -270,7 +333,6 @@ def driver_document(request):
         )
 
         if serializer.is_valid():
-
             serializer.save(driver=request.user)
 
             return Response(
@@ -286,7 +348,6 @@ def driver_document(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Get logged-in driver's uploaded documents
     documents = DriverDocument.objects.filter(
         driver=request.user
     ).order_by('-uploaded_at')
@@ -343,18 +404,15 @@ def admin_user_list(request):
 def admin_user_detail(request, user_id):
 
     try:
-
         user = User.objects.get(id=user_id)
 
     except User.DoesNotExist:
-
         return Response(
             {"message": "User not found!"},
             status=status.HTTP_404_NOT_FOUND
         )
 
     try:
-
         profile = UserProfile.objects.get(user=user)
         phone = profile.phone
 
@@ -384,18 +442,15 @@ def admin_user_detail(request, user_id):
 def admin_update_user_status(request, user_id):
 
     try:
-
         user = User.objects.get(id=user_id)
 
     except User.DoesNotExist:
-
         return Response(
             {"message": "User not found!"},
             status=status.HTTP_404_NOT_FOUND
         )
 
     if user.is_staff or user.is_superuser:
-
         return Response(
             {"message": "Admin accounts cannot be modified!"},
             status=status.HTTP_403_FORBIDDEN
@@ -404,7 +459,6 @@ def admin_update_user_status(request, user_id):
     is_active = request.data.get("is_active")
 
     if not isinstance(is_active, bool):
-
         return Response(
             {"message": "Please provide is_active as true or false."},
             status=status.HTTP_400_BAD_REQUEST
@@ -434,25 +488,21 @@ def admin_update_user_status(request, user_id):
 def admin_delete_user(request, user_id):
 
     try:
-
         user = User.objects.get(id=user_id)
 
     except User.DoesNotExist:
-
         return Response(
             {"message": "User not found!"},
             status=status.HTTP_404_NOT_FOUND
         )
 
     if user.is_staff or user.is_superuser:
-
         return Response(
             {"message": "Admin accounts cannot be deleted!"},
             status=status.HTTP_403_FORBIDDEN
         )
 
     if user.id == request.user.id:
-
         return Response(
             {"message": "You cannot delete your own account!"},
             status=status.HTTP_403_FORBIDDEN

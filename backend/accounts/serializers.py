@@ -84,7 +84,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'role'
         ]
 
-        # Prevent unauthorized role and user ID changes
         read_only_fields = [
             'id',
             'user',
@@ -93,6 +92,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 # Day 66 - Driver Vehicle Serializer
+# Day 68 - Driver Availability Status
 class VehicleSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -103,6 +103,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'vehicle_type',
             'vehicle_number',
             'license_number',
+            'is_available',
             'created_at'
         ]
 
