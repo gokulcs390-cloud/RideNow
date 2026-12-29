@@ -14,10 +14,11 @@ from django.contrib.auth.models import User
 
 from .serializers import (
     RegisterSerializer,
-    UserProfileSerializer
+    UserProfileSerializer,
+    VehicleSerializer
 )
 
-from .models import UserProfile
+from .models import UserProfile, Vehicle
 
 
 # User Registration API
@@ -112,6 +113,73 @@ def update_user_profile(request):
         )
 
 
+# Day 66 - Driver Vehicle Registration API
+@api_view(['POST', 'GET'])
+@permission_classes([IsAuthenticated])
+def driver_vehicle(request):
+
+    # Check whether logged-in user is a driver
+    try:
+        profile = UserProfile.objects.get(user=request.user)
+
+    except UserProfile.DoesNotExist:
+        return Response(
+            {"message": "Driver profile not found."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if profile.role != 'driver':
+        return Response(
+            {"message": "Only registered drivers can manage vehicle details."},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    # Register vehicle details
+    if request.method == 'POST':
+
+        if Vehicle.objects.filter(driver=request.user).exists():
+            return Response(
+                {"message": "Vehicle details already registered."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        serializer = VehicleSerializer(data=request.data)
+
+        if serializer.is_valid():
+
+            serializer.save(driver=request.user)
+
+            return Response(
+                {
+                    "message": "Vehicle details registered successfully!",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Get logged-in driver's vehicle details
+    try:
+        vehicle = Vehicle.objects.get(driver=request.user)
+
+    except Vehicle.DoesNotExist:
+        return Response(
+            {"message": "Vehicle details not found."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    serializer = VehicleSerializer(vehicle)
+
+    return Response(
+        serializer.data,
+        status=status.HTTP_200_OK
+    )
+
+
 # Admin - View All Registered Users API
 @api_view(['GET'])
 @permission_classes([IsAdminUser])
@@ -204,31 +272,23 @@ def admin_update_user_status(request, user_id):
             status=status.HTTP_404_NOT_FOUND
         )
 
-    # Protect Admin Accounts
     if user.is_staff or user.is_superuser:
 
         return Response(
-            {
-                "message": "Admin accounts cannot be modified!"
-            },
+            {"message": "Admin accounts cannot be modified!"},
             status=status.HTTP_403_FORBIDDEN
         )
 
-    # Check requested status
     is_active = request.data.get("is_active")
 
     if not isinstance(is_active, bool):
 
         return Response(
-            {
-                "message": "Please provide is_active as true or false."
-            },
+            {"message": "Please provide is_active as true or false."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Update User Status
     user.is_active = is_active
-
     user.save(update_fields=["is_active"])
 
     return Response(
@@ -262,28 +322,21 @@ def admin_delete_user(request, user_id):
             status=status.HTTP_404_NOT_FOUND
         )
 
-    # Protect Admin Accounts
     if user.is_staff or user.is_superuser:
 
         return Response(
-            {
-                "message": "Admin accounts cannot be deleted!"
-            },
+            {"message": "Admin accounts cannot be deleted!"},
             status=status.HTTP_403_FORBIDDEN
         )
 
-    # Prevent deleting logged-in Admin account
     if user.id == request.user.id:
 
         return Response(
-            {
-                "message": "You cannot delete your own account!"
-            },
+            {"message": "You cannot delete your own account!"},
             status=status.HTTP_403_FORBIDDEN
         )
 
     username = user.username
-
     user.delete()
 
     return Response(
@@ -304,9 +357,7 @@ def logout_user(request):
 
     if not refresh_token:
         return Response(
-            {
-                "message": "Refresh token is required."
-            },
+            {"message": "Refresh token is required."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
@@ -315,16 +366,12 @@ def logout_user(request):
         token.blacklist()
 
         return Response(
-            {
-                "message": "Logout successful!"
-            },
+            {"message": "Logout successful!"},
             status=status.HTTP_200_OK
         )
 
     except TokenError:
         return Response(
-            {
-                "message": "Invalid or expired refresh token."
-            },
+            {"message": "Invalid or expired refresh token."},
             status=status.HTTP_400_BAD_REQUEST
         )

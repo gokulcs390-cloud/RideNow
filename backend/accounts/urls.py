@@ -11,6 +11,13 @@ urlpatterns = [
         name='register'
     ),
 
+    # Day 66 - Driver Vehicle Registration API
+    path(
+        'driver/vehicle/',
+        views.driver_vehicle,
+        name='driver_vehicle'
+    ),
+
     # Day 33 - User Logout API
     path(
         'logout/',
