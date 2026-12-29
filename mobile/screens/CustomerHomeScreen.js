@@ -22,7 +22,17 @@ import {
 } from '../services/tokenStorage';
 
 import { getUserProfile } from '../services/profileService';
-import { getRideHistory } from '../services/rideService';
+
+import {
+  getRideHistory,
+  createRideRequest,
+} from '../services/rideService';
+
+const FARE_RATES = {
+  Bike: 12,
+  Auto: 15,
+  Car: 20,
+};
 
 export default function CustomerHomeScreen({ navigation }) {
   const [rides, setRides] = useState([]);
@@ -36,6 +46,9 @@ export default function CustomerHomeScreen({ navigation }) {
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
   const [distance, setDistance] = useState('');
+
+  const [vehicleType, setVehicleType] = useState('Bike');
+  const [bookingLoading, setBookingLoading] = useState(false);
 
   const [tokenStatus, setTokenStatus] = useState('Checking...');
 
@@ -91,7 +104,7 @@ export default function CustomerHomeScreen({ navigation }) {
     verifyTokens();
   }, []);
 
-  const handleBooking = () => {
+  const handleBooking = async () => {
     if (!pickup.trim()) {
       Alert.alert('Validation Error', 'Please enter pickup location');
       return;
@@ -125,20 +138,74 @@ export default function CustomerHomeScreen({ navigation }) {
       return;
     }
 
-    const newRide = {
-      id: Date.now(),
-      pickup: pickup.trim(),
-      drop: drop.trim(),
+    const fare = distanceValue * FARE_RATES[vehicleType];
+
+    const rideData = {
+      pickup_location: pickup.trim(),
+      drop_location: drop.trim(),
       distance: distanceValue,
+      fare: fare,
+      vehicle_type: vehicleType,
     };
 
-    setRides(previousRides => [...previousRides, newRide]);
+    try {
+      setBookingLoading(true);
 
-    setPickup('');
-    setDrop('');
-    setDistance('');
+      const createdRide = await createRideRequest(rideData);
 
-    Alert.alert('Success', 'Booking form validation successful!');
+      setPickup('');
+      setDrop('');
+      setDistance('');
+
+      try {
+        setLoading(true);
+        setError('');
+
+        const updatedHistory = await getRideHistory();
+
+        setRides(
+          Array.isArray(updatedHistory.results)
+            ? updatedHistory.results
+            : []
+        );
+      } catch (historyError) {
+        setError('Ride booked, but unable to refresh ride history.');
+      } finally {
+        setLoading(false);
+      }
+
+      Alert.alert(
+        'Booking Successful!',
+        `Ride ID: ${createdRide.id}\n` +
+        `Vehicle: ${createdRide.vehicle_type || vehicleType}\n` +
+        `Fare: ₹${createdRide.fare}\n` +
+        `Status: ${createdRide.status}`
+      );
+
+    } catch (err) {
+      const errorData = err.response?.data;
+
+      let errorMessage = 'Unable to book ride. Please try again.';
+
+      if (typeof errorData === 'object' && errorData !== null) {
+        errorMessage = Object.entries(errorData)
+          .map(([field, messages]) => {
+            const message = Array.isArray(messages)
+              ? messages.join(', ')
+              : String(messages);
+
+            return `${field}: ${message}`;
+          })
+          .join('\n');
+      } else if (typeof errorData === 'string') {
+        errorMessage = errorData;
+      }
+
+      Alert.alert('Booking Failed', errorMessage);
+
+    } finally {
+      setBookingLoading(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -161,6 +228,11 @@ export default function CustomerHomeScreen({ navigation }) {
       Alert.alert('Logout Error', 'Unable to logout safely.');
     }
   };
+
+  const estimatedFare =
+    Number(distance) > 0
+      ? Number(distance) * FARE_RATES[vehicleType]
+      : 0;
 
   return (
     <KeyboardAvoidingView
@@ -245,8 +317,52 @@ export default function CustomerHomeScreen({ navigation }) {
             keyboardType="decimal-pad"
           />
 
+          <Text style={styles.description}>
+            Select Vehicle:
+          </Text>
+
           <CustomButton
-            title="Book Ride"
+            title="Bike - ₹12/KM"
+            backgroundColor={
+              vehicleType === 'Bike'
+                ? theme.colors.primary
+                : theme.colors.gray
+            }
+            onPress={() => setVehicleType('Bike')}
+          />
+
+          <CustomButton
+            title="Auto - ₹15/KM"
+            backgroundColor={
+              vehicleType === 'Auto'
+                ? theme.colors.primary
+                : theme.colors.gray
+            }
+            onPress={() => setVehicleType('Auto')}
+          />
+
+          <CustomButton
+            title="Car - ₹20/KM"
+            backgroundColor={
+              vehicleType === 'Car'
+                ? theme.colors.primary
+                : theme.colors.gray
+            }
+            onPress={() => setVehicleType('Car')}
+          />
+
+          <Text style={styles.fare}>
+            Selected Vehicle: {vehicleType}
+          </Text>
+
+          <Text style={styles.fare}>
+            Estimated Fare: ₹{estimatedFare.toFixed(2)}
+          </Text>
+
+          <CustomButton
+            title={
+              bookingLoading ? 'Booking...' : 'Book Ride'
+            }
             onPress={handleBooking}
           />
         </CustomCard>
@@ -270,6 +386,7 @@ export default function CustomerHomeScreen({ navigation }) {
                   Ride #{ride.id}{'\n'}
                   {ride.pickup_location} → {ride.drop_location}{'\n'}
                   {ride.distance} KM | ₹{ride.fare}{'\n'}
+                  Vehicle: {ride.vehicle_type || 'Not specified'}{'\n'}
                   Status: {ride.status}
                 </Text>
               ))}
@@ -319,6 +436,12 @@ const styles = StyleSheet.create({
   description: {
     fontSize: theme.fontSize.medium,
     color: theme.colors.gray,
+    marginBottom: theme.spacing.small,
+  },
+  fare: {
+    fontSize: theme.fontSize.medium,
+    fontWeight: 'bold',
+    color: theme.colors.primary,
     marginBottom: theme.spacing.small,
   },
   error: {
