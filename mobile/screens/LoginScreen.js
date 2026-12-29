@@ -1,7 +1,6 @@
 
 import React, { useState } from 'react';
 import {
-  View,
   Text,
   StyleSheet,
   Alert,
@@ -16,8 +15,7 @@ import CustomInput from '../components/CustomInput';
 import CustomCard from '../components/CustomCard';
 import theme from '../theme/theme';
 import { saveTokens } from '../services/tokenStorage';
-
-const API_URL = 'http://10.77.194.157:8000';
+import api from '../services/api';
 
 export default function LoginScreen({ navigation }) {
   const [username, setUsername] = useState('');
@@ -54,27 +52,12 @@ export default function LoginScreen({ navigation }) {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        `${API_URL}/api/accounts/login/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            username: username.trim(),
-            password: password,
-          }),
-        }
-      );
+      const response = await api.post('/api/accounts/login/', {
+        username: username.trim(),
+        password: password,
+      });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.detail || 'Invalid username or password'
-        );
-      }
+      const data = response.data;
 
       if (!data.access || !data.refresh) {
         throw new Error('Authentication tokens not received');
@@ -103,10 +86,13 @@ export default function LoginScreen({ navigation }) {
       });
 
     } catch (error) {
-      Alert.alert(
-        'Login Failed',
-        error.message || 'Unable to connect to server'
-      );
+      const errorMessage =
+        error.response?.data?.detail ||
+        error.message ||
+        'Unable to connect to server';
+
+      Alert.alert('Login Failed', errorMessage);
+
     } finally {
       setLoading(false);
     }
