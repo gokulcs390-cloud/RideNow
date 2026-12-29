@@ -34,8 +34,14 @@ import {
   createRideRequest,
 } from '../services/rideService';
 
-// Day 76 - Backend Places Autocomplete
+// Day 76 - Places autocomplete
 import { searchPlaces } from '../services/placeService';
+
+// Day 77 - Geocoding and reverse geocoding
+import {
+  geocodeAddress,
+  reverseGeocode,
+} from '../services/geocodingService';
 
 const FARE_RATES = {
   Bike: 12,
@@ -63,28 +69,39 @@ export default function CustomerHomeScreen({ navigation }) {
 
   const [tokenStatus, setTokenStatus] = useState('Checking...');
 
-  // Day 72 - Location permission states
+  // Day 72 - Location permission
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationStatus, setLocationStatus] = useState(
     'Location permission not requested'
   );
   const [currentLocation, setCurrentLocation] = useState(null);
+  const [currentAddress, setCurrentAddress] = useState('');
 
-  // Day 75 - Map camera and marker states
+  // Day 75 - Map
   const mapRef = useRef(null);
 
   const [pickupCoordinates, setPickupCoordinates] = useState(null);
   const [dropCoordinates, setDropCoordinates] = useState(null);
   const [mapSelectionType, setMapSelectionType] = useState('pickup');
 
-  // Day 76 - Places autocomplete states
+  const [reverseGeocodingLoading, setReverseGeocodingLoading] =
+    useState(false);
+
+  // Day 76 - Autocomplete
   const [pickupSuggestions, setPickupSuggestions] = useState([]);
   const [dropSuggestions, setDropSuggestions] = useState([]);
 
   const [pickupSearching, setPickupSearching] = useState(false);
   const [dropSearching, setDropSearching] = useState(false);
 
-  // Load profile, rides and secure tokens
+  // Day 77 - Geocoding
+  const [pickupGeocodeResults, setPickupGeocodeResults] = useState([]);
+  const [dropGeocodeResults, setDropGeocodeResults] = useState([]);
+
+  const [pickupGeocoding, setPickupGeocoding] = useState(false);
+  const [dropGeocoding, setDropGeocoding] = useState(false);
+
+  // Load profile, rides and tokens
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -134,7 +151,7 @@ export default function CustomerHomeScreen({ navigation }) {
     verifyTokens();
   }, []);
 
-  // Day 76 - Search pickup places
+  // Day 76 - Pickup autocomplete
   useEffect(() => {
     if (pickup.trim().length < 3) {
       setPickupSuggestions([]);
@@ -148,22 +165,15 @@ export default function CustomerHomeScreen({ navigation }) {
       try {
         setPickupSearching(true);
 
-        const results = await searchPlaces(
-          pickup,
-          currentLocation
-        );
+        const results = await searchPlaces(pickup, currentLocation);
 
         if (active) {
           setPickupSuggestions(results);
         }
       } catch (err) {
-        if (active) {
-          setPickupSuggestions([]);
-        }
+        if (active) setPickupSuggestions([]);
       } finally {
-        if (active) {
-          setPickupSearching(false);
-        }
+        if (active) setPickupSearching(false);
       }
     }, 400);
 
@@ -173,7 +183,7 @@ export default function CustomerHomeScreen({ navigation }) {
     };
   }, [pickup, currentLocation]);
 
-  // Day 76 - Search drop places
+  // Day 76 - Drop autocomplete
   useEffect(() => {
     if (drop.trim().length < 3) {
       setDropSuggestions([]);
@@ -187,22 +197,15 @@ export default function CustomerHomeScreen({ navigation }) {
       try {
         setDropSearching(true);
 
-        const results = await searchPlaces(
-          drop,
-          currentLocation
-        );
+        const results = await searchPlaces(drop, currentLocation);
 
         if (active) {
           setDropSuggestions(results);
         }
       } catch (err) {
-        if (active) {
-          setDropSuggestions([]);
-        }
+        if (active) setDropSuggestions([]);
       } finally {
-        if (active) {
-          setDropSearching(false);
-        }
+        if (active) setDropSearching(false);
       }
     }, 400);
 
@@ -212,7 +215,7 @@ export default function CustomerHomeScreen({ navigation }) {
     };
   }, [drop, currentLocation]);
 
-  // Day 75 - Automatically fit pickup and drop markers
+  // Day 75 - Fit map markers
   useEffect(() => {
     if (pickupCoordinates && dropCoordinates && mapRef.current) {
       mapRef.current.fitToCoordinates(
@@ -243,36 +246,161 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   }, [pickupCoordinates, dropCoordinates]);
 
-  // Day 76 - Select pickup suggestion
+  // Day 76 - Select pickup autocomplete result
   const handleSelectPickupPlace = (place) => {
     setPickup(place.address);
     setPickupSuggestions([]);
+    setPickupGeocodeResults([]);
 
     setPickupCoordinates({
-      latitude: place.latitude,
-      longitude: place.longitude,
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
     });
 
     setMapSelectionType('drop');
   };
 
-  // Day 76 - Select drop suggestion
+  // Day 76 - Select drop autocomplete result
   const handleSelectDropPlace = (place) => {
     setDrop(place.address);
     setDropSuggestions([]);
+    setDropGeocodeResults([]);
 
     setDropCoordinates({
-      latitude: place.latitude,
-      longitude: place.longitude,
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
     });
   };
 
-  // Day 72 - Request location permission
+  // Day 77 - Convert pickup address to coordinates
+  const handleGeocodePickup = async () => {
+    if (pickup.trim().length < 3) {
+      Alert.alert('Validation', 'Enter a valid pickup address.');
+      return;
+    }
+
+    try {
+      setPickupGeocoding(true);
+      setPickupGeocodeResults([]);
+
+      const results = await geocodeAddress(pickup);
+
+      if (!Array.isArray(results) || results.length === 0) {
+        Alert.alert('No Results', 'No matching pickup location found.');
+        return;
+      }
+
+      setPickupGeocodeResults(results);
+    } catch (err) {
+      Alert.alert(
+        'Geocoding Error',
+        'Unable to convert pickup address into coordinates.'
+      );
+    } finally {
+      setPickupGeocoding(false);
+    }
+  };
+
+  // Day 77 - Convert drop address to coordinates
+  const handleGeocodeDrop = async () => {
+    if (drop.trim().length < 3) {
+      Alert.alert('Validation', 'Enter a valid drop address.');
+      return;
+    }
+
+    try {
+      setDropGeocoding(true);
+      setDropGeocodeResults([]);
+
+      const results = await geocodeAddress(drop);
+
+      if (!Array.isArray(results) || results.length === 0) {
+        Alert.alert('No Results', 'No matching drop location found.');
+        return;
+      }
+
+      setDropGeocodeResults(results);
+    } catch (err) {
+      Alert.alert(
+        'Geocoding Error',
+        'Unable to convert drop address into coordinates.'
+      );
+    } finally {
+      setDropGeocoding(false);
+    }
+  };
+
+  // Day 77 - Select geocoding result
+  const handleSelectGeocodeResult = (result, type) => {
+    const coordinates = {
+      latitude: Number(result.latitude),
+      longitude: Number(result.longitude),
+    };
+
+    if (
+      !Number.isFinite(coordinates.latitude) ||
+      !Number.isFinite(coordinates.longitude)
+    ) {
+      Alert.alert('Invalid Location', 'Coordinates are not valid.');
+      return;
+    }
+
+    if (type === 'pickup') {
+      setPickup(result.address);
+      setPickupCoordinates(coordinates);
+      setPickupGeocodeResults([]);
+      setPickupSuggestions([]);
+      setMapSelectionType('drop');
+    } else {
+      setDrop(result.address);
+      setDropCoordinates(coordinates);
+      setDropGeocodeResults([]);
+      setDropSuggestions([]);
+    }
+  };
+
+  // Day 77 - Reverse geocode coordinates into address
+  const updateAddressFromCoordinates = async (coordinates, type) => {
+    try {
+      setReverseGeocodingLoading(true);
+
+      const result = await reverseGeocode(
+        coordinates.latitude,
+        coordinates.longitude
+      );
+
+      if (!result?.address) {
+        throw new Error('Address not found');
+      }
+
+      if (type === 'pickup') {
+        setPickup(result.address);
+        setPickupCoordinates(coordinates);
+        setPickupSuggestions([]);
+        setPickupGeocodeResults([]);
+      } else {
+        setDrop(result.address);
+        setDropCoordinates(coordinates);
+        setDropSuggestions([]);
+        setDropGeocodeResults([]);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Address Error',
+        'Unable to find the address for this map location. Please try another location.'
+      );
+    } finally {
+      setReverseGeocodingLoading(false);
+    }
+  };
+
+  // Day 72 and Day 77 - Current GPS location and address
   const handleGetCurrentLocation = async () => {
     try {
       setLocationLoading(true);
       setLocationStatus('Requesting location permission...');
       setCurrentLocation(null);
+      setCurrentAddress('');
 
       const { status } =
         await Location.requestForegroundPermissionsAsync();
@@ -294,12 +422,28 @@ export default function CustomerHomeScreen({ navigation }) {
         accuracy: Location.Accuracy.Balanced,
       });
 
-      setCurrentLocation({
+      const coordinates = {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
-      });
+      };
 
-      setLocationStatus('Location permission granted successfully');
+      setCurrentLocation(coordinates);
+      setLocationStatus('GPS location received. Finding address...');
+
+      try {
+        const result = await reverseGeocode(
+          coordinates.latitude,
+          coordinates.longitude
+        );
+
+        setCurrentAddress(result.address || 'Address not available');
+        setLocationStatus('Current location and address received');
+      } catch (addressError) {
+        setCurrentAddress('Unable to find readable address');
+        setLocationStatus(
+          'GPS location received, but address lookup failed'
+        );
+      }
     } catch (err) {
       setLocationStatus('Unable to get current location');
 
@@ -312,15 +456,17 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   };
 
-  // Day 75 - Select pickup or drop by tapping the map
-  const handleMapPress = (event) => {
+  // Day 75 and Day 77 - Map selection
+  const handleMapPress = async (event) => {
     const coordinates = event.nativeEvent.coordinate;
 
+    await updateAddressFromCoordinates(
+      coordinates,
+      mapSelectionType
+    );
+
     if (mapSelectionType === 'pickup') {
-      setPickupCoordinates(coordinates);
       setMapSelectionType('drop');
-    } else {
-      setDropCoordinates(coordinates);
     }
   };
 
@@ -335,6 +481,12 @@ export default function CustomerHomeScreen({ navigation }) {
   const handleClearMarkers = () => {
     setPickupCoordinates(null);
     setDropCoordinates(null);
+    setPickup('');
+    setDrop('');
+    setPickupSuggestions([]);
+    setDropSuggestions([]);
+    setPickupGeocodeResults([]);
+    setDropGeocodeResults([]);
     setMapSelectionType('pickup');
   };
 
@@ -379,7 +531,7 @@ export default function CustomerHomeScreen({ navigation }) {
       pickup_location: pickup.trim(),
       drop_location: drop.trim(),
       distance: distanceValue,
-      fare: fare,
+      fare,
       vehicle_type: vehicleType,
     };
 
@@ -396,6 +548,8 @@ export default function CustomerHomeScreen({ navigation }) {
       setDropCoordinates(null);
       setPickupSuggestions([]);
       setDropSuggestions([]);
+      setPickupGeocodeResults([]);
+      setDropGeocodeResults([]);
 
       try {
         setLoading(true);
@@ -473,7 +627,7 @@ export default function CustomerHomeScreen({ navigation }) {
       ? Number(distance) * FARE_RATES[vehicleType]
       : 0;
 
-  // Day 76 - Reusable place suggestions
+  // Day 76 - Autocomplete suggestion component
   const renderPlaceSuggestions = (
     suggestions,
     searching,
@@ -488,20 +642,51 @@ export default function CustomerHomeScreen({ navigation }) {
       );
     }
 
-    if (suggestions.length === 0) {
-      return null;
-    }
+    if (suggestions.length === 0) return null;
 
     return (
       <View style={styles.suggestionsContainer}>
-        {suggestions.map((place) => (
+        {suggestions.map((place, index) => (
           <Pressable
-            key={place.id}
+            key={place.id || `${place.address}-${index}`}
             style={styles.suggestionItem}
             onPress={() => onSelect(place)}
           >
             <Text style={styles.suggestionName}>{place.name}</Text>
             <Text style={styles.suggestionAddress}>{place.address}</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+  };
+
+  // Day 77 - Geocoding result component
+  const renderGeocodeResults = (results, type) => {
+    if (!results || results.length === 0) return null;
+
+    return (
+      <View style={styles.suggestionsContainer}>
+        <Text style={styles.resultsHeading}>
+          Select the correct location:
+        </Text>
+
+        {results.map((result, index) => (
+          <Pressable
+            key={`${result.latitude}-${result.longitude}-${index}`}
+            style={styles.suggestionItem}
+            onPress={() => handleSelectGeocodeResult(result, type)}
+          >
+            <Text style={styles.suggestionName}>
+              {result.name || result.address}
+            </Text>
+
+            <Text style={styles.suggestionAddress}>
+              {result.address}
+            </Text>
+
+            <Text style={styles.coordinateText}>
+              Lat: {Number(result.latitude).toFixed(6)} | Lon: {Number(result.longitude).toFixed(6)}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -527,7 +712,7 @@ export default function CustomerHomeScreen({ navigation }) {
           </Text>
         </CustomCard>
 
-        {/* Day 72, 73, 74, 75 and 76 - Location and Map */}
+        {/* Day 72 to Day 77 - Location and Map */}
         <CustomCard>
           <Text style={styles.title}>Current Location</Text>
 
@@ -552,6 +737,10 @@ export default function CustomerHomeScreen({ navigation }) {
                 Longitude: {currentLocation.longitude}
               </Text>
 
+              <Text style={styles.description}>
+                Address: {currentAddress || 'Finding address...'}
+              </Text>
+
               <Text style={styles.title}>
                 Select Pickup and Drop on Map
               </Text>
@@ -559,6 +748,18 @@ export default function CustomerHomeScreen({ navigation }) {
               <Text style={styles.description}>
                 Current selection: {mapSelectionType === 'pickup' ? 'Pickup Location' : 'Drop Location'}
               </Text>
+
+              {reverseGeocodingLoading && (
+                <View style={styles.searchStatus}>
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.colors.primary}
+                  />
+                  <Text style={styles.suggestionText}>
+                    Finding address...
+                  </Text>
+                </View>
+              )}
 
               <CustomButton
                 title="Select Pickup Location"
@@ -618,7 +819,7 @@ export default function CustomerHomeScreen({ navigation }) {
                     <Marker
                       coordinate={pickupCoordinates}
                       title="Pickup Location"
-                      description="Passenger pickup point"
+                      description={pickup || 'Passenger pickup point'}
                       pinColor="green"
                     />
                   )}
@@ -627,7 +828,7 @@ export default function CustomerHomeScreen({ navigation }) {
                     <Marker
                       coordinate={dropCoordinates}
                       title="Drop Location"
-                      description="Passenger destination"
+                      description={drop || 'Passenger destination'}
                       pinColor="red"
                     />
                   )}
@@ -707,6 +908,7 @@ export default function CustomerHomeScreen({ navigation }) {
               setPickup(value);
               setPickupCoordinates(null);
               setPickupSuggestions([]);
+              setPickupGeocodeResults([]);
             }}
             autoCapitalize="words"
           />
@@ -716,6 +918,19 @@ export default function CustomerHomeScreen({ navigation }) {
             pickupSearching,
             handleSelectPickupPlace
           )}
+
+          {/* Day 77 - Pickup geocoding */}
+          <CustomButton
+            title={
+              pickupGeocoding
+                ? 'Finding Pickup Coordinates...'
+                : 'Convert Pickup Address to Coordinates'
+            }
+            onPress={handleGeocodePickup}
+            backgroundColor={theme.colors.gray}
+          />
+
+          {renderGeocodeResults(pickupGeocodeResults, 'pickup')}
 
           {/* Day 76 - Drop autocomplete */}
           <Text style={styles.fieldLabel}>Drop Location</Text>
@@ -727,6 +942,7 @@ export default function CustomerHomeScreen({ navigation }) {
               setDrop(value);
               setDropCoordinates(null);
               setDropSuggestions([]);
+              setDropGeocodeResults([]);
             }}
             autoCapitalize="words"
           />
@@ -736,6 +952,19 @@ export default function CustomerHomeScreen({ navigation }) {
             dropSearching,
             handleSelectDropPlace
           )}
+
+          {/* Day 77 - Drop geocoding */}
+          <CustomButton
+            title={
+              dropGeocoding
+                ? 'Finding Drop Coordinates...'
+                : 'Convert Drop Address to Coordinates'
+            }
+            onPress={handleGeocodeDrop}
+            backgroundColor={theme.colors.gray}
+          />
+
+          {renderGeocodeResults(dropGeocodeResults, 'drop')}
 
           <CustomInput
             placeholder="Distance in KM"
@@ -924,5 +1153,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666666',
     marginTop: 4,
+  },
+  resultsHeading: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: theme.colors.black,
+    padding: 10,
+  },
+  coordinateText: {
+    fontSize: 11,
+    color: theme.colors.primary,
+    marginTop: 5,
   },
 });

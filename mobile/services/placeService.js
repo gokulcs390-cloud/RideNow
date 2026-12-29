@@ -1,6 +1,6 @@
-
 import api from './api';
 
+// Day 76 - Places Autocomplete
 export const searchPlaces = async (query, location = null) => {
   const trimmedQuery = query?.trim();
 
@@ -13,7 +13,6 @@ export const searchPlaces = async (query, location = null) => {
       q: trimmedQuery,
     };
 
-    // Add current location for nearby search priority
     if (
       location?.latitude != null &&
       location?.longitude != null
@@ -28,7 +27,6 @@ export const searchPlaces = async (query, location = null) => {
     );
 
     return response.data?.results || [];
-
   } catch (error) {
     console.error(
       'Place search error:',

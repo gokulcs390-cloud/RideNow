@@ -80,10 +80,24 @@ urlpatterns = [
         name='driver_reject_ride'
     ),
 
-    # Day 76 - Geoapify Places Autocomplete API
+    # Day 76 - Places Autocomplete API
     path(
         'api/places/autocomplete/',
         place_views.place_autocomplete,
         name='place_autocomplete'
+    ),
+
+    # Day 77 - Geocoding API
+    path(
+        'api/places/geocode/',
+        place_views.geocode_address,
+        name='geocode_address'
+    ),
+
+    # Day 77 - Reverse Geocoding API
+    path(
+        'api/places/reverse-geocode/',
+        place_views.reverse_geocode,
+        name='reverse_geocode'
     ),
 ]
