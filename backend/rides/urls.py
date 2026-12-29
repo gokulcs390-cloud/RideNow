@@ -2,6 +2,7 @@
 from django.urls import path
 from . import views
 from . import driver_actions
+from . import place_views
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -77,5 +78,12 @@ urlpatterns = [
         'api/driver/rides/<int:ride_id>/reject/',
         driver_actions.driver_reject_ride,
         name='driver_reject_ride'
+    ),
+
+    # Day 76 - Geoapify Places Autocomplete API
+    path(
+        'api/places/autocomplete/',
+        place_views.place_autocomplete,
+        name='place_autocomplete'
     ),
 ]

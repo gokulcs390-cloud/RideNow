@@ -22,6 +22,9 @@ if not SECRET_KEY:
 
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
+# Geoapify Places Autocomplete API
+GEOAPIFY_API_KEY = os.getenv("GEOAPIFY_API_KEY")
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(

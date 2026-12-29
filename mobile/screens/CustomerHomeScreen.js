@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Text,
   StyleSheet,
@@ -8,10 +8,12 @@ import {
   Platform,
   ScrollView,
   View,
+  Pressable,
+  ActivityIndicator,
 } from 'react-native';
 
 import * as Location from 'expo-location';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, UrlTile } from 'react-native-maps';
 
 import CustomButton from '../components/CustomButton';
 import CustomInput from '../components/CustomInput';
@@ -32,11 +34,16 @@ import {
   createRideRequest,
 } from '../services/rideService';
 
+// Day 76 - Backend Places Autocomplete
+import { searchPlaces } from '../services/placeService';
+
 const FARE_RATES = {
   Bike: 12,
   Auto: 15,
   Car: 20,
 };
+
+const CARTO_API_KEY = process.env.EXPO_PUBLIC_CARTO_API_KEY;
 
 export default function CustomerHomeScreen({ navigation }) {
   const [rides, setRides] = useState([]);
@@ -63,6 +70,21 @@ export default function CustomerHomeScreen({ navigation }) {
   );
   const [currentLocation, setCurrentLocation] = useState(null);
 
+  // Day 75 - Map camera and marker states
+  const mapRef = useRef(null);
+
+  const [pickupCoordinates, setPickupCoordinates] = useState(null);
+  const [dropCoordinates, setDropCoordinates] = useState(null);
+  const [mapSelectionType, setMapSelectionType] = useState('pickup');
+
+  // Day 76 - Places autocomplete states
+  const [pickupSuggestions, setPickupSuggestions] = useState([]);
+  const [dropSuggestions, setDropSuggestions] = useState([]);
+
+  const [pickupSearching, setPickupSearching] = useState(false);
+  const [dropSearching, setDropSearching] = useState(false);
+
+  // Load profile, rides and secure tokens
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -84,10 +106,7 @@ export default function CustomerHomeScreen({ navigation }) {
         setError('');
 
         const data = await getRideHistory();
-
-        setRides(
-          Array.isArray(data.results) ? data.results : []
-        );
+        setRides(Array.isArray(data.results) ? data.results : []);
       } catch (err) {
         setError('Unable to load rides. Please try again.');
       } finally {
@@ -114,6 +133,139 @@ export default function CustomerHomeScreen({ navigation }) {
     loadRides();
     verifyTokens();
   }, []);
+
+  // Day 76 - Search pickup places
+  useEffect(() => {
+    if (pickup.trim().length < 3) {
+      setPickupSuggestions([]);
+      setPickupSearching(false);
+      return;
+    }
+
+    let active = true;
+
+    const timer = setTimeout(async () => {
+      try {
+        setPickupSearching(true);
+
+        const results = await searchPlaces(
+          pickup,
+          currentLocation
+        );
+
+        if (active) {
+          setPickupSuggestions(results);
+        }
+      } catch (err) {
+        if (active) {
+          setPickupSuggestions([]);
+        }
+      } finally {
+        if (active) {
+          setPickupSearching(false);
+        }
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pickup, currentLocation]);
+
+  // Day 76 - Search drop places
+  useEffect(() => {
+    if (drop.trim().length < 3) {
+      setDropSuggestions([]);
+      setDropSearching(false);
+      return;
+    }
+
+    let active = true;
+
+    const timer = setTimeout(async () => {
+      try {
+        setDropSearching(true);
+
+        const results = await searchPlaces(
+          drop,
+          currentLocation
+        );
+
+        if (active) {
+          setDropSuggestions(results);
+        }
+      } catch (err) {
+        if (active) {
+          setDropSuggestions([]);
+        }
+      } finally {
+        if (active) {
+          setDropSearching(false);
+        }
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [drop, currentLocation]);
+
+  // Day 75 - Automatically fit pickup and drop markers
+  useEffect(() => {
+    if (pickupCoordinates && dropCoordinates && mapRef.current) {
+      mapRef.current.fitToCoordinates(
+        [pickupCoordinates, dropCoordinates],
+        {
+          edgePadding: {
+            top: 60,
+            right: 60,
+            bottom: 60,
+            left: 60,
+          },
+          animated: true,
+        }
+      );
+    } else {
+      const coordinates = pickupCoordinates || dropCoordinates;
+
+      if (coordinates && mapRef.current) {
+        mapRef.current.animateToRegion(
+          {
+            ...coordinates,
+            latitudeDelta: 0.01,
+            longitudeDelta: 0.01,
+          },
+          700
+        );
+      }
+    }
+  }, [pickupCoordinates, dropCoordinates]);
+
+  // Day 76 - Select pickup suggestion
+  const handleSelectPickupPlace = (place) => {
+    setPickup(place.address);
+    setPickupSuggestions([]);
+
+    setPickupCoordinates({
+      latitude: place.latitude,
+      longitude: place.longitude,
+    });
+
+    setMapSelectionType('drop');
+  };
+
+  // Day 76 - Select drop suggestion
+  const handleSelectDropPlace = (place) => {
+    setDrop(place.address);
+    setDropSuggestions([]);
+
+    setDropCoordinates({
+      latitude: place.latitude,
+      longitude: place.longitude,
+    });
+  };
 
   // Day 72 - Request location permission
   const handleGetCurrentLocation = async () => {
@@ -148,7 +300,6 @@ export default function CustomerHomeScreen({ navigation }) {
       });
 
       setLocationStatus('Location permission granted successfully');
-
     } catch (err) {
       setLocationStatus('Unable to get current location');
 
@@ -161,6 +312,33 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   };
 
+  // Day 75 - Select pickup or drop by tapping the map
+  const handleMapPress = (event) => {
+    const coordinates = event.nativeEvent.coordinate;
+
+    if (mapSelectionType === 'pickup') {
+      setPickupCoordinates(coordinates);
+      setMapSelectionType('drop');
+    } else {
+      setDropCoordinates(coordinates);
+    }
+  };
+
+  const handleSelectPickup = () => {
+    setMapSelectionType('pickup');
+  };
+
+  const handleSelectDrop = () => {
+    setMapSelectionType('drop');
+  };
+
+  const handleClearMarkers = () => {
+    setPickupCoordinates(null);
+    setDropCoordinates(null);
+    setMapSelectionType('pickup');
+  };
+
+  // Booking
   const handleBooking = async () => {
     if (!pickup.trim()) {
       Alert.alert('Validation Error', 'Please enter pickup location');
@@ -214,6 +392,11 @@ export default function CustomerHomeScreen({ navigation }) {
       setDrop('');
       setDistance('');
 
+      setPickupCoordinates(null);
+      setDropCoordinates(null);
+      setPickupSuggestions([]);
+      setDropSuggestions([]);
+
       try {
         setLoading(true);
         setError('');
@@ -238,7 +421,6 @@ export default function CustomerHomeScreen({ navigation }) {
         `Fare: ₹${createdRide.fare}\n` +
         `Status: ${createdRide.status}`
       );
-
     } catch (err) {
       const errorData = err.response?.data;
 
@@ -259,12 +441,12 @@ export default function CustomerHomeScreen({ navigation }) {
       }
 
       Alert.alert('Booking Failed', errorMessage);
-
     } finally {
       setBookingLoading(false);
     }
   };
 
+  // Logout
   const handleLogout = async () => {
     try {
       const deleted = await deleteTokens();
@@ -291,6 +473,41 @@ export default function CustomerHomeScreen({ navigation }) {
       ? Number(distance) * FARE_RATES[vehicleType]
       : 0;
 
+  // Day 76 - Reusable place suggestions
+  const renderPlaceSuggestions = (
+    suggestions,
+    searching,
+    onSelect
+  ) => {
+    if (searching) {
+      return (
+        <View style={styles.searchStatus}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+          <Text style={styles.suggestionText}>Searching places...</Text>
+        </View>
+      );
+    }
+
+    if (suggestions.length === 0) {
+      return null;
+    }
+
+    return (
+      <View style={styles.suggestionsContainer}>
+        {suggestions.map((place) => (
+          <Pressable
+            key={place.id}
+            style={styles.suggestionItem}
+            onPress={() => onSelect(place)}
+          >
+            <Text style={styles.suggestionName}>{place.name}</Text>
+            <Text style={styles.suggestionAddress}>{place.address}</Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -301,7 +518,6 @@ export default function CustomerHomeScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.logo}>RideNow</Text>
-
         <Text style={styles.heading}>Customer Dashboard</Text>
 
         <CustomCard>
@@ -311,14 +527,11 @@ export default function CustomerHomeScreen({ navigation }) {
           </Text>
         </CustomCard>
 
-        {/* Day 72 - Location Permission */}
-        {/* Day 73 - Current Location Map */}
+        {/* Day 72, 73, 74, 75 and 76 - Location and Map */}
         <CustomCard>
           <Text style={styles.title}>Current Location</Text>
 
-          <Text style={styles.description}>
-            {locationStatus}
-          </Text>
+          <Text style={styles.description}>{locationStatus}</Text>
 
           <CustomButton
             title={
@@ -340,60 +553,133 @@ export default function CustomerHomeScreen({ navigation }) {
               </Text>
 
               <Text style={styles.title}>
-                Your Location on Map
+                Select Pickup and Drop on Map
+              </Text>
+
+              <Text style={styles.description}>
+                Current selection: {mapSelectionType === 'pickup' ? 'Pickup Location' : 'Drop Location'}
+              </Text>
+
+              <CustomButton
+                title="Select Pickup Location"
+                backgroundColor={
+                  mapSelectionType === 'pickup'
+                    ? theme.colors.primary
+                    : theme.colors.gray
+                }
+                onPress={handleSelectPickup}
+              />
+
+              <CustomButton
+                title="Select Drop Location"
+                backgroundColor={
+                  mapSelectionType === 'drop'
+                    ? theme.colors.danger
+                    : theme.colors.gray
+                }
+                onPress={handleSelectDrop}
+              />
+
+              <CustomButton
+                title="Clear Selected Markers"
+                backgroundColor={theme.colors.gray}
+                onPress={handleClearMarkers}
+              />
+
+              <Text style={styles.description}>
+                Tap anywhere on the map to place the selected marker.
               </Text>
 
               <View style={styles.mapContainer}>
                 <MapView
+                  ref={mapRef}
                   style={styles.map}
-                  region={{
+                  mapType="none"
+                  initialRegion={{
                     latitude: currentLocation.latitude,
                     longitude: currentLocation.longitude,
                     latitudeDelta: 0.01,
                     longitudeDelta: 0.01,
                   }}
+                  onPress={handleMapPress}
                   showsUserLocation={true}
                   showsMyLocationButton={true}
                 >
-                  <Marker
-                    coordinate={{
-                      latitude: currentLocation.latitude,
-                      longitude: currentLocation.longitude,
-                    }}
-                    title="Your Current Location"
-                    description="You are here"
-                  />
+                  {CARTO_API_KEY ? (
+                    <UrlTile
+                      urlTemplate={`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${CARTO_API_KEY}`}
+                      maximumZ={20}
+                      tileSize={256}
+                      zIndex={-1}
+                    />
+                  ) : null}
+
+                  {pickupCoordinates && (
+                    <Marker
+                      coordinate={pickupCoordinates}
+                      title="Pickup Location"
+                      description="Passenger pickup point"
+                      pinColor="green"
+                    />
+                  )}
+
+                  {dropCoordinates && (
+                    <Marker
+                      coordinate={dropCoordinates}
+                      title="Drop Location"
+                      description="Passenger destination"
+                      pinColor="red"
+                    />
+                  )}
                 </MapView>
               </View>
+
+              <Text style={styles.mapAttribution}>
+                © OpenStreetMap contributors, © CARTO
+              </Text>
+
+              {!CARTO_API_KEY && (
+                <Text style={styles.error}>
+                  CARTO API key not found. Please check mobile/.env.
+                </Text>
+              )}
+
+              <Text style={styles.title}>Selected Coordinates</Text>
+
+              <Text style={styles.description}>
+                Pickup: {pickupCoordinates
+                  ? `${pickupCoordinates.latitude.toFixed(6)}, ${pickupCoordinates.longitude.toFixed(6)}`
+                  : 'Not selected'}
+              </Text>
+
+              <Text style={styles.description}>
+                Drop: {dropCoordinates
+                  ? `${dropCoordinates.latitude.toFixed(6)}, ${dropCoordinates.longitude.toFixed(6)}`
+                  : 'Not selected'}
+              </Text>
             </>
           )}
         </CustomCard>
 
+        {/* Profile */}
         <CustomCard>
           <Text style={styles.title}>My Profile</Text>
 
           {profileLoading ? (
-            <Text style={styles.description}>
-              Loading profile...
-            </Text>
+            <Text style={styles.description}>Loading profile...</Text>
           ) : profileError ? (
-            <Text style={styles.error}>
-              {profileError}
-            </Text>
+            <Text style={styles.error}>{profileError}</Text>
           ) : profile ? (
             <>
               <Text style={styles.description}>
                 Username: {profile.username}
               </Text>
-
               <Text style={styles.description}>
                 Email: {profile.email}
               </Text>
-
               <Text style={styles.description}>
                 Phone: {profile.phone || 'Not provided'}
               </Text>
-
               <Text style={styles.description}>
                 Role: {profile.role}
               </Text>
@@ -401,29 +687,55 @@ export default function CustomerHomeScreen({ navigation }) {
           ) : null}
         </CustomCard>
 
+        {/* Secure Storage */}
         <CustomCard>
           <Text style={styles.title}>Secure Storage Status</Text>
-          <Text style={styles.description}>
-            {tokenStatus}
-          </Text>
+          <Text style={styles.description}>{tokenStatus}</Text>
         </CustomCard>
 
+        {/* Booking */}
         <CustomCard>
           <Text style={styles.title}>Book Your Ride</Text>
 
+          {/* Day 76 - Pickup autocomplete */}
+          <Text style={styles.fieldLabel}>Pickup Location</Text>
+
           <CustomInput
-            placeholder="Pickup Location"
+            placeholder="Search pickup location"
             value={pickup}
-            onChangeText={setPickup}
+            onChangeText={(value) => {
+              setPickup(value);
+              setPickupCoordinates(null);
+              setPickupSuggestions([]);
+            }}
             autoCapitalize="words"
           />
 
+          {renderPlaceSuggestions(
+            pickupSuggestions,
+            pickupSearching,
+            handleSelectPickupPlace
+          )}
+
+          {/* Day 76 - Drop autocomplete */}
+          <Text style={styles.fieldLabel}>Drop Location</Text>
+
           <CustomInput
-            placeholder="Drop Location"
+            placeholder="Search drop location"
             value={drop}
-            onChangeText={setDrop}
+            onChangeText={(value) => {
+              setDrop(value);
+              setDropCoordinates(null);
+              setDropSuggestions([]);
+            }}
             autoCapitalize="words"
           />
+
+          {renderPlaceSuggestions(
+            dropSuggestions,
+            dropSearching,
+            handleSelectDropPlace
+          )}
 
           <CustomInput
             placeholder="Distance in KM"
@@ -432,9 +744,7 @@ export default function CustomerHomeScreen({ navigation }) {
             keyboardType="decimal-pad"
           />
 
-          <Text style={styles.description}>
-            Select Vehicle:
-          </Text>
+          <Text style={styles.description}>Select Vehicle:</Text>
 
           <CustomButton
             title="Bike - ₹12/KM"
@@ -475,13 +785,12 @@ export default function CustomerHomeScreen({ navigation }) {
           </Text>
 
           <CustomButton
-            title={
-              bookingLoading ? 'Booking...' : 'Book Ride'
-            }
+            title={bookingLoading ? 'Booking...' : 'Book Ride'}
             onPress={handleBooking}
           />
         </CustomCard>
 
+        {/* Ride History */}
         <CustomCard>
           <Text style={styles.title}>My Rides</Text>
 
@@ -493,11 +802,8 @@ export default function CustomerHomeScreen({ navigation }) {
 
           {!loading && !error && rides.length > 0 && (
             <>
-              {rides.map(ride => (
-                <Text
-                  key={ride.id}
-                  style={styles.description}
-                >
+              {rides.map((ride) => (
+                <Text key={ride.id} style={styles.description}>
                   Ride #{ride.id}{'\n'}
                   {ride.pickup_location} → {ride.drop_location}{'\n'}
                   {ride.distance} KM | ₹{ride.fare}{'\n'}
@@ -553,6 +859,13 @@ const styles = StyleSheet.create({
     color: theme.colors.gray,
     marginBottom: theme.spacing.small,
   },
+  fieldLabel: {
+    fontSize: theme.fontSize.medium,
+    fontWeight: 'bold',
+    color: theme.colors.black,
+    marginBottom: 6,
+    marginTop: 8,
+  },
   fare: {
     fontSize: theme.fontSize.medium,
     fontWeight: 'bold',
@@ -564,7 +877,7 @@ const styles = StyleSheet.create({
     color: theme.colors.danger,
   },
   mapContainer: {
-    height: 250,
+    height: 300,
     width: '100%',
     borderRadius: 12,
     overflow: 'hidden',
@@ -572,5 +885,44 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
+  },
+  mapAttribution: {
+    fontSize: 11,
+    color: theme.colors.gray,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  searchStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+  },
+  suggestionText: {
+    fontSize: 13,
+    color: theme.colors.gray,
+    marginLeft: 8,
+  },
+  suggestionsContainer: {
+    borderWidth: 1,
+    borderColor: '#cccccc',
+    borderRadius: 8,
+    marginBottom: 12,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+  },
+  suggestionItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eeeeee',
+  },
+  suggestionName: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#222222',
+  },
+  suggestionAddress: {
+    fontSize: 12,
+    color: '#666666',
+    marginTop: 4,
   },
 });
