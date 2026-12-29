@@ -56,4 +56,10 @@ urlpatterns = [
         views.driver_assigned_rides,
         name='driver_assigned_rides'
     ),
+
+    path(
+        'api/driver/incoming-requests/',
+        views.driver_incoming_requests,
+        name='driver_incoming_requests'
+    ),
 ]

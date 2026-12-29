@@ -16,7 +16,7 @@ from rest_framework.permissions import (
     IsAdminUser,
 )
 
-from accounts.models import UserProfile
+from accounts.models import UserProfile, Vehicle
 
 from .serializers import RideSerializer
 from .models import Ride
@@ -224,14 +224,12 @@ def ride_api_list(request):
             403
         )
 
-    # GET - Filtered, ordered and paginated ride history
     if request.method == 'GET':
 
         rides = Ride.objects.filter(
             user=request.user
         ).select_related('user')
 
-        # Status filtering
         status = request.query_params.get('status')
 
         allowed_statuses = [
@@ -249,7 +247,6 @@ def ride_api_list(request):
 
             rides = rides.filter(status=status)
 
-        # Ordering
         ordering = request.query_params.get(
             'ordering',
             '-created_at'
@@ -272,7 +269,6 @@ def ride_api_list(request):
 
         rides = rides.order_by(ordering)
 
-        # Pagination
         paginator = RidePagination()
 
         paginated_rides = paginator.paginate_queryset(
@@ -289,7 +285,6 @@ def ride_api_list(request):
             serializer.data
         )
 
-    # POST - Create new booking
     serializer = RideSerializer(data=request.data)
 
     serializer.is_valid(raise_exception=True)
@@ -330,7 +325,6 @@ def ride_api_detail(request, ride_id):
             404
         )
 
-    # GET - Retrieve individual booking details
     if request.method == 'GET':
         serializer = RideSerializer(ride)
 
@@ -339,7 +333,6 @@ def ride_api_detail(request, ride_id):
             status=200
         )
 
-    # Validate status changes
     requested_status = request.data.get('status')
 
     if (
@@ -347,8 +340,6 @@ def ride_api_detail(request, ride_id):
         and requested_status != ride.status
     ):
 
-        # Only Pending -> Completed is allowed here.
-        # Cancellation must use the dedicated cancel endpoint.
         if not (
             ride.status == "Pending"
             and requested_status == "Completed"
@@ -358,7 +349,6 @@ def ride_api_detail(request, ride_id):
                 400
             )
 
-    # PUT/PATCH - Update existing booking
     serializer = RideSerializer(
         ride,
         data=request.data,
@@ -442,7 +432,6 @@ def cancel_ride(request, ride_id):
             404
         )
 
-    # Only Pending rides can be cancelled
     if ride.status != "Pending":
         return api_error_response(
             f"Cannot cancel a ride with status '{ride.status}'. Only Pending rides can be cancelled.",
@@ -614,3 +603,66 @@ def search_drivers(request):
         })
 
     return Response(data, status=200)
+
+
+# =====================================
+# DAY 69 - DRIVER INCOMING REQUESTS API
+# =====================================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def driver_incoming_requests(request):
+
+    try:
+        profile = UserProfile.objects.get(
+            user=request.user,
+            role='driver'
+        )
+
+    except UserProfile.DoesNotExist:
+        return api_error_response(
+            "Only registered drivers can view incoming requests.",
+            403
+        )
+
+    try:
+        vehicle = Vehicle.objects.get(
+            driver=request.user
+        )
+
+    except Vehicle.DoesNotExist:
+        return api_error_response(
+            "Please register your vehicle first.",
+            404
+        )
+
+    if not vehicle.is_available:
+        return Response(
+            {
+                "message": "You are Offline. Go Online to view incoming requests.",
+                "requests": []
+            },
+            status=200
+        )
+
+    rides = Ride.objects.filter(
+        status="Pending",
+        driver__isnull=True,
+        vehicle_type=vehicle.vehicle_type
+    ).select_related(
+        'user'
+    ).order_by('-created_at')
+
+    serializer = RideSerializer(
+        rides,
+        many=True
+    )
+
+    return Response(
+        {
+            "message": "Incoming ride requests retrieved successfully.",
+            "count": rides.count(),
+            "requests": serializer.data
+        },
+        status=200
+    )
