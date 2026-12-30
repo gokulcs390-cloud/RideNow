@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Text,
@@ -42,6 +41,9 @@ import {
   geocodeAddress,
   reverseGeocode,
 } from '../services/geocodingService';
+
+// Day 78 - Route distance and duration
+import { calculateRoute } from '../services/routeService';
 
 const FARE_RATES = {
   Bike: 12,
@@ -100,6 +102,11 @@ export default function CustomerHomeScreen({ navigation }) {
 
   const [pickupGeocoding, setPickupGeocoding] = useState(false);
   const [dropGeocoding, setDropGeocoding] = useState(false);
+
+  // Day 78 - Route calculation
+  const [routeDetails, setRouteDetails] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState('');
 
   // Load profile, rides and tokens
   useEffect(() => {
@@ -257,6 +264,9 @@ export default function CustomerHomeScreen({ navigation }) {
       longitude: Number(place.longitude),
     });
 
+    setRouteDetails(null);
+    setDistance('');
+    setRouteError('');
     setMapSelectionType('drop');
   };
 
@@ -270,6 +280,10 @@ export default function CustomerHomeScreen({ navigation }) {
       latitude: Number(place.latitude),
       longitude: Number(place.longitude),
     });
+
+    setRouteDetails(null);
+    setDistance('');
+    setRouteError('');
   };
 
   // Day 77 - Convert pickup address to coordinates
@@ -357,6 +371,10 @@ export default function CustomerHomeScreen({ navigation }) {
       setDropGeocodeResults([]);
       setDropSuggestions([]);
     }
+
+    setRouteDetails(null);
+    setDistance('');
+    setRouteError('');
   };
 
   // Day 77 - Reverse geocode coordinates into address
@@ -384,6 +402,10 @@ export default function CustomerHomeScreen({ navigation }) {
         setDropSuggestions([]);
         setDropGeocodeResults([]);
       }
+
+      setRouteDetails(null);
+      setDistance('');
+      setRouteError('');
     } catch (err) {
       Alert.alert(
         'Address Error',
@@ -483,11 +505,69 @@ export default function CustomerHomeScreen({ navigation }) {
     setDropCoordinates(null);
     setPickup('');
     setDrop('');
+    setDistance('');
+    setRouteDetails(null);
+    setRouteError('');
     setPickupSuggestions([]);
     setDropSuggestions([]);
     setPickupGeocodeResults([]);
     setDropGeocodeResults([]);
     setMapSelectionType('pickup');
+  };
+
+  // Day 78 - Calculate route distance and duration
+  const handleCalculateRoute = async () => {
+    if (!pickupCoordinates || !dropCoordinates) {
+      Alert.alert(
+        'Location Required',
+        'Please select both pickup and drop coordinates first.'
+      );
+      return;
+    }
+
+    if (
+      pickupCoordinates.latitude === dropCoordinates.latitude &&
+      pickupCoordinates.longitude === dropCoordinates.longitude
+    ) {
+      Alert.alert(
+        'Invalid Route',
+        'Pickup and drop locations must be different.'
+      );
+      return;
+    }
+
+    try {
+      setRouteLoading(true);
+      setRouteError('');
+      setRouteDetails(null);
+      setDistance('');
+
+      const result = await calculateRoute(
+        pickupCoordinates,
+        dropCoordinates,
+        'motorcycle'
+      );
+
+      if (!result || !Number.isFinite(Number(result.distance_km))) {
+        throw new Error('Invalid route response received.');
+      }
+
+      setRouteDetails(result);
+      setDistance(String(result.distance_km));
+    } catch (err) {
+      setRouteError(
+        err.response?.data?.message ||
+        err.message ||
+        'Unable to calculate route. Please try again.'
+      );
+
+      Alert.alert(
+        'Route Calculation Failed',
+        'Unable to calculate route distance and duration. Please try again.'
+      );
+    } finally {
+      setRouteLoading(false);
+    }
   };
 
   // Booking
@@ -510,8 +590,11 @@ export default function CustomerHomeScreen({ navigation }) {
       return;
     }
 
-    if (!distance.trim()) {
-      Alert.alert('Validation Error', 'Please enter distance');
+    if (!routeDetails || !distance) {
+      Alert.alert(
+        'Route Required',
+        'Please calculate the route distance before booking.'
+      );
       return;
     }
 
@@ -520,7 +603,7 @@ export default function CustomerHomeScreen({ navigation }) {
     if (!Number.isFinite(distanceValue) || distanceValue <= 0) {
       Alert.alert(
         'Validation Error',
-        'Distance must be a number greater than zero'
+        'Calculated distance is invalid.'
       );
       return;
     }
@@ -543,6 +626,8 @@ export default function CustomerHomeScreen({ navigation }) {
       setPickup('');
       setDrop('');
       setDistance('');
+      setRouteDetails(null);
+      setRouteError('');
 
       setPickupCoordinates(null);
       setDropCoordinates(null);
@@ -572,6 +657,7 @@ export default function CustomerHomeScreen({ navigation }) {
         'Booking Successful!',
         `Ride ID: ${createdRide.id}\n` +
         `Vehicle: ${createdRide.vehicle_type || vehicleType}\n` +
+        `Distance: ${distanceValue} KM\n` +
         `Fare: ₹${createdRide.fare}\n` +
         `Status: ${createdRide.status}`
       );
@@ -909,6 +995,9 @@ export default function CustomerHomeScreen({ navigation }) {
               setPickupCoordinates(null);
               setPickupSuggestions([]);
               setPickupGeocodeResults([]);
+              setRouteDetails(null);
+              setDistance('');
+              setRouteError('');
             }}
             autoCapitalize="words"
           />
@@ -943,6 +1032,9 @@ export default function CustomerHomeScreen({ navigation }) {
               setDropCoordinates(null);
               setDropSuggestions([]);
               setDropGeocodeResults([]);
+              setRouteDetails(null);
+              setDistance('');
+              setRouteError('');
             }}
             autoCapitalize="words"
           />
@@ -966,12 +1058,50 @@ export default function CustomerHomeScreen({ navigation }) {
 
           {renderGeocodeResults(dropGeocodeResults, 'drop')}
 
-          <CustomInput
-            placeholder="Distance in KM"
-            value={distance}
-            onChangeText={setDistance}
-            keyboardType="decimal-pad"
+          {/* Day 78 - Route calculation */}
+          <Text style={styles.title}>Route Details</Text>
+
+          <CustomButton
+            title={
+              routeLoading
+                ? 'Calculating Route...'
+                : 'Calculate Route Distance & Time'
+            }
+            onPress={handleCalculateRoute}
+            backgroundColor={theme.colors.primary}
           />
+
+          {routeLoading && (
+            <View style={styles.searchStatus}>
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.primary}
+              />
+              <Text style={styles.suggestionText}>
+                Calculating route distance and duration...
+              </Text>
+            </View>
+          )}
+
+          {routeError ? (
+            <Text style={styles.error}>{routeError}</Text>
+          ) : null}
+
+          {routeDetails && (
+            <>
+              <Text style={styles.description}>
+                Distance: {Number(routeDetails.distance_km).toFixed(2)} KM
+              </Text>
+
+              <Text style={styles.description}>
+                Estimated Duration: {routeDetails.duration_minutes} minutes
+              </Text>
+
+              <Text style={styles.description}>
+                Travel Mode: {routeDetails.mode || 'motorcycle'}
+              </Text>
+            </>
+          )}
 
           <Text style={styles.description}>Select Vehicle:</Text>
 

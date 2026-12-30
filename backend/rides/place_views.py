@@ -1,4 +1,5 @@
 
+import math
 import requests
 
 from django.conf import settings
@@ -21,6 +22,11 @@ GEOAPIFY_GEOCODING_URL = (
 
 GEOAPIFY_REVERSE_URL = (
     "https://api.geoapify.com/v1/geocode/reverse"
+)
+
+# Day 78 - Routing API
+GEOAPIFY_ROUTING_URL = (
+    "https://api.geoapify.com/v1/routing"
 )
 
 
@@ -301,4 +307,154 @@ def reverse_geocode(request):
         return Response({
             "success": False,
             "message": "Invalid response from Geocoding API."
+        }, status=502)
+
+
+# Day 78 - Routes / Distance / Duration API
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def calculate_route(request):
+
+    latitude_from = request.query_params.get('from_lat')
+    longitude_from = request.query_params.get('from_lon')
+
+    latitude_to = request.query_params.get('to_lat')
+    longitude_to = request.query_params.get('to_lon')
+
+    # Validate coordinates
+    try:
+        latitude_from = float(latitude_from)
+        longitude_from = float(longitude_from)
+
+        latitude_to = float(latitude_to)
+        longitude_to = float(longitude_to)
+
+        if not (-90 <= latitude_from <= 90):
+            raise ValueError
+
+        if not (-90 <= latitude_to <= 90):
+            raise ValueError
+
+        if not (-180 <= longitude_from <= 180):
+            raise ValueError
+
+        if not (-180 <= longitude_to <= 180):
+            raise ValueError
+
+    except (ValueError, TypeError):
+        return Response({
+            "success": False,
+            "message": "Valid pickup and drop coordinates are required."
+        }, status=400)
+
+    # Validate travel mode
+    mode = request.query_params.get(
+        'mode', 'motorcycle'
+    ).strip().lower()
+
+    allowed_modes = [
+        'motorcycle',
+        'scooter',
+        'drive',
+        'bicycle',
+        'walk',
+    ]
+
+    if mode not in allowed_modes:
+        return Response({
+            "success": False,
+            "message": "Invalid travel mode."
+        }, status=400)
+
+    # Check Geoapify API key
+    api_key = settings.GEOAPIFY_API_KEY
+
+    if not api_key:
+        return Response({
+            "success": False,
+            "message": "Routing API is not configured."
+        }, status=503)
+
+    # Geoapify Routing API parameters
+    params = {
+        "waypoints": (
+            f"{latitude_from},{longitude_from}|"
+            f"{latitude_to},{longitude_to}"
+        ),
+        "mode": mode,
+        "apiKey": api_key,
+    }
+
+    try:
+        response = requests.get(
+            GEOAPIFY_ROUTING_URL,
+            params=params,
+            timeout=15
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        features = data.get('features', [])
+
+        if not features:
+            return Response({
+                "success": False,
+                "message": "No route found between these locations."
+            }, status=404)
+
+        route = features[0]
+
+        properties = route.get('properties', {})
+        geometry = route.get('geometry', {})
+
+        distance_meters = properties.get('distance')
+        duration_seconds = properties.get('time')
+
+        if (
+            distance_meters is None
+            or duration_seconds is None
+            or not geometry.get('coordinates')
+        ):
+            return Response({
+                "success": False,
+                "message": "Invalid route data received."
+            }, status=502)
+
+        distance_meters = float(distance_meters)
+        duration_seconds = float(duration_seconds)
+
+        if distance_meters <= 0 or duration_seconds < 0:
+            return Response({
+                "success": False,
+                "message": "Invalid distance or duration received."
+            }, status=502)
+
+        return Response({
+            "success": True,
+            "route": {
+                "mode": mode,
+                "distance_meters": distance_meters,
+                "distance_km": round(
+                    distance_meters / 1000, 2
+                ),
+                "duration_seconds": duration_seconds,
+                "duration_minutes": math.ceil(
+                    duration_seconds / 60
+                ),
+                "geometry": geometry,
+            }
+        }, status=200)
+
+    except requests.RequestException:
+        return Response({
+            "success": False,
+            "message": "Unable to calculate route right now."
+        }, status=502)
+
+    except (ValueError, TypeError, KeyError):
+        return Response({
+            "success": False,
+            "message": "Invalid response from Routing API."
         }, status=502)

@@ -100,4 +100,11 @@ urlpatterns = [
         place_views.reverse_geocode,
         name='reverse_geocode'
     ),
+
+    # Day 78 - Routes / Distance / Duration API
+    path(
+        'api/places/route/',
+        place_views.calculate_route,
+        name='calculate_route'
+    ),
 ]
