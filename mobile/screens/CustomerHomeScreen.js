@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Text,
@@ -33,22 +34,35 @@ import {
   createRideRequest,
 } from '../services/rideService';
 
-// Day 76 - Places autocomplete
 import { searchPlaces } from '../services/placeService';
 
-// Day 77 - Geocoding and reverse geocoding
 import {
   geocodeAddress,
   reverseGeocode,
 } from '../services/geocodingService';
 
-// Day 78 - Route distance and duration
 import { calculateRoute } from '../services/routeService';
 
-const FARE_RATES = {
-  Bike: 12,
-  Auto: 15,
-  Car: 20,
+// Day 79 - RideNow Fare Rules
+const FARE_RULES = {
+  Bike: {
+    baseFare: 30,
+    perKm: 8,
+    perMinute: 0.5,
+    minimumFare: 40,
+  },
+  Auto: {
+    baseFare: 50,
+    perKm: 12,
+    perMinute: 1,
+    minimumFare: 60,
+  },
+  Car: {
+    baseFare: 100,
+    perKm: 15,
+    perMinute: 1.5,
+    minimumFare: 120,
+  },
 };
 
 const CARTO_API_KEY = process.env.EXPO_PUBLIC_CARTO_API_KEY;
@@ -71,7 +85,6 @@ export default function CustomerHomeScreen({ navigation }) {
 
   const [tokenStatus, setTokenStatus] = useState('Checking...');
 
-  // Day 72 - Location permission
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationStatus, setLocationStatus] = useState(
     'Location permission not requested'
@@ -79,7 +92,6 @@ export default function CustomerHomeScreen({ navigation }) {
   const [currentLocation, setCurrentLocation] = useState(null);
   const [currentAddress, setCurrentAddress] = useState('');
 
-  // Day 75 - Map
   const mapRef = useRef(null);
 
   const [pickupCoordinates, setPickupCoordinates] = useState(null);
@@ -89,21 +101,18 @@ export default function CustomerHomeScreen({ navigation }) {
   const [reverseGeocodingLoading, setReverseGeocodingLoading] =
     useState(false);
 
-  // Day 76 - Autocomplete
   const [pickupSuggestions, setPickupSuggestions] = useState([]);
   const [dropSuggestions, setDropSuggestions] = useState([]);
 
   const [pickupSearching, setPickupSearching] = useState(false);
   const [dropSearching, setDropSearching] = useState(false);
 
-  // Day 77 - Geocoding
   const [pickupGeocodeResults, setPickupGeocodeResults] = useState([]);
   const [dropGeocodeResults, setDropGeocodeResults] = useState([]);
 
   const [pickupGeocoding, setPickupGeocoding] = useState(false);
   const [dropGeocoding, setDropGeocoding] = useState(false);
 
-  // Day 78 - Route calculation
   const [routeDetails, setRouteDetails] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState('');
@@ -525,13 +534,18 @@ export default function CustomerHomeScreen({ navigation }) {
       return;
     }
 
-    if (
-      pickupCoordinates.latitude === dropCoordinates.latitude &&
-      pickupCoordinates.longitude === dropCoordinates.longitude
-    ) {
+    const sameCoordinates =
+      Math.abs(
+        pickupCoordinates.latitude - dropCoordinates.latitude
+      ) < 0.0000001 &&
+      Math.abs(
+        pickupCoordinates.longitude - dropCoordinates.longitude
+      ) < 0.0000001;
+
+    if (sameCoordinates) {
       Alert.alert(
         'Invalid Route',
-        'Pickup and drop locations must be different.'
+        'Pickup and drop GPS coordinates must be different.'
       );
       return;
     }
@@ -548,7 +562,11 @@ export default function CustomerHomeScreen({ navigation }) {
         'motorcycle'
       );
 
-      if (!result || !Number.isFinite(Number(result.distance_km))) {
+      if (
+        !result ||
+        !Number.isFinite(Number(result.distance_km)) ||
+        !Number.isFinite(Number(result.duration_minutes))
+      ) {
         throw new Error('Invalid route response received.');
       }
 
@@ -570,22 +588,55 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   };
 
-  // Booking
+  // Day 79 - Server-side fare calculation integration
   const handleBooking = async () => {
-    if (!pickup.trim()) {
+    const pickupValue = pickup.trim();
+    const dropValue = drop.trim();
+
+    if (!pickupValue) {
       Alert.alert('Validation Error', 'Please enter pickup location');
       return;
     }
 
-    if (!drop.trim()) {
+    if (!dropValue) {
       Alert.alert('Validation Error', 'Please enter drop location');
       return;
     }
 
-    if (pickup.trim().toLowerCase() === drop.trim().toLowerCase()) {
+    if (!pickupCoordinates || !dropCoordinates) {
+      Alert.alert(
+        'Location Required',
+        'Please select valid pickup and drop locations with coordinates.'
+      );
+      return;
+    }
+
+    const pickupLat = Number(pickupCoordinates.latitude);
+    const pickupLon = Number(pickupCoordinates.longitude);
+    const dropLat = Number(dropCoordinates.latitude);
+    const dropLon = Number(dropCoordinates.longitude);
+
+    if (
+      !Number.isFinite(pickupLat) ||
+      !Number.isFinite(pickupLon) ||
+      !Number.isFinite(dropLat) ||
+      !Number.isFinite(dropLon)
+    ) {
       Alert.alert(
         'Validation Error',
-        'Pickup and drop locations must be different'
+        'Pickup or drop GPS coordinates are invalid.'
+      );
+      return;
+    }
+
+    const sameCoordinates =
+      Math.abs(pickupLat - dropLat) < 0.0000001 &&
+      Math.abs(pickupLon - dropLon) < 0.0000001;
+
+    if (sameCoordinates) {
+      Alert.alert(
+        'Validation Error',
+        'Pickup and drop GPS coordinates must be different.'
       );
       return;
     }
@@ -599,6 +650,7 @@ export default function CustomerHomeScreen({ navigation }) {
     }
 
     const distanceValue = Number(distance);
+    const durationValue = Number(routeDetails.duration_minutes);
 
     if (!Number.isFinite(distanceValue) || distanceValue <= 0) {
       Alert.alert(
@@ -608,18 +660,30 @@ export default function CustomerHomeScreen({ navigation }) {
       return;
     }
 
-    const fare = distanceValue * FARE_RATES[vehicleType];
+    if (!Number.isFinite(durationValue) || durationValue < 0) {
+      Alert.alert(
+        'Validation Error',
+        'Calculated duration is invalid.'
+      );
+      return;
+    }
 
     const rideData = {
-      pickup_location: pickup.trim(),
-      drop_location: drop.trim(),
+      pickup_location: pickupValue,
+      drop_location: dropValue,
+      pickup_latitude: pickupLat,
+      pickup_longitude: pickupLon,
+      drop_latitude: dropLat,
+      drop_longitude: dropLon,
       distance: distanceValue,
-      fare,
+      duration_minutes: durationValue,
       vehicle_type: vehicleType,
     };
 
     try {
       setBookingLoading(true);
+
+      console.log('RideNow booking payload:', rideData);
 
       const createdRide = await createRideRequest(rideData);
 
@@ -658,26 +722,47 @@ export default function CustomerHomeScreen({ navigation }) {
         `Ride ID: ${createdRide.id}\n` +
         `Vehicle: ${createdRide.vehicle_type || vehicleType}\n` +
         `Distance: ${distanceValue} KM\n` +
+        `Duration: ${durationValue} minutes\n` +
         `Fare: ₹${createdRide.fare}\n` +
         `Status: ${createdRide.status}`
       );
     } catch (err) {
+      console.error('Ride booking failed:', err);
+
       const errorData = err.response?.data;
 
-      let errorMessage = 'Unable to book ride. Please try again.';
+      let errorMessage =
+        err.message || 'Unable to book ride. Please try again.';
 
-      if (typeof errorData === 'object' && errorData !== null) {
-        errorMessage = Object.entries(errorData)
-          .map(([field, messages]) => {
-            const message = Array.isArray(messages)
-              ? messages.join(', ')
-              : String(messages);
+      if (errorData) {
+        if (typeof errorData === 'string') {
+          errorMessage = errorData;
+        } else if (typeof errorData === 'object') {
+          errorMessage = Object.entries(errorData)
+            .map(([field, messages]) => {
+              let message;
 
-            return `${field}: ${message}`;
-          })
-          .join('\n');
-      } else if (typeof errorData === 'string') {
-        errorMessage = errorData;
+              if (Array.isArray(messages)) {
+                message = messages
+                  .map((item) =>
+                    typeof item === 'object'
+                      ? JSON.stringify(item)
+                      : String(item)
+                  )
+                  .join(', ');
+              } else if (
+                typeof messages === 'object' &&
+                messages !== null
+              ) {
+                message = JSON.stringify(messages);
+              } else {
+                message = String(messages);
+              }
+
+              return `${field}: ${message}`;
+            })
+            .join('\n');
+        }
       }
 
       Alert.alert('Booking Failed', errorMessage);
@@ -708,9 +793,17 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   };
 
+  // Day 79 - Mobile fare estimate
+  const fareRule = FARE_RULES[vehicleType];
+
   const estimatedFare =
-    Number(distance) > 0
-      ? Number(distance) * FARE_RATES[vehicleType]
+    Number(distance) > 0 && routeDetails
+      ? Math.max(
+          fareRule.baseFare +
+          Number(distance) * fareRule.perKm +
+          Number(routeDetails.duration_minutes) * fareRule.perMinute,
+          fareRule.minimumFare
+        )
       : 0;
 
   // Day 76 - Autocomplete suggestion component
@@ -722,8 +815,13 @@ export default function CustomerHomeScreen({ navigation }) {
     if (searching) {
       return (
         <View style={styles.searchStatus}>
-          <ActivityIndicator size="small" color={theme.colors.primary} />
-          <Text style={styles.suggestionText}>Searching places...</Text>
+          <ActivityIndicator
+            size="small"
+            color={theme.colors.primary}
+          />
+          <Text style={styles.suggestionText}>
+            Searching places...
+          </Text>
         </View>
       );
     }
@@ -738,8 +836,12 @@ export default function CustomerHomeScreen({ navigation }) {
             style={styles.suggestionItem}
             onPress={() => onSelect(place)}
           >
-            <Text style={styles.suggestionName}>{place.name}</Text>
-            <Text style={styles.suggestionAddress}>{place.address}</Text>
+            <Text style={styles.suggestionName}>
+              {place.name}
+            </Text>
+            <Text style={styles.suggestionAddress}>
+              {place.address}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -802,7 +904,9 @@ export default function CustomerHomeScreen({ navigation }) {
         <CustomCard>
           <Text style={styles.title}>Current Location</Text>
 
-          <Text style={styles.description}>{locationStatus}</Text>
+          <Text style={styles.description}>
+            {locationStatus}
+          </Text>
 
           <CustomButton
             title={
@@ -953,7 +1057,9 @@ export default function CustomerHomeScreen({ navigation }) {
           <Text style={styles.title}>My Profile</Text>
 
           {profileLoading ? (
-            <Text style={styles.description}>Loading profile...</Text>
+            <Text style={styles.description}>
+              Loading profile...
+            </Text>
           ) : profileError ? (
             <Text style={styles.error}>{profileError}</Text>
           ) : profile ? (
@@ -984,7 +1090,6 @@ export default function CustomerHomeScreen({ navigation }) {
         <CustomCard>
           <Text style={styles.title}>Book Your Ride</Text>
 
-          {/* Day 76 - Pickup autocomplete */}
           <Text style={styles.fieldLabel}>Pickup Location</Text>
 
           <CustomInput
@@ -1008,7 +1113,6 @@ export default function CustomerHomeScreen({ navigation }) {
             handleSelectPickupPlace
           )}
 
-          {/* Day 77 - Pickup geocoding */}
           <CustomButton
             title={
               pickupGeocoding
@@ -1021,7 +1125,6 @@ export default function CustomerHomeScreen({ navigation }) {
 
           {renderGeocodeResults(pickupGeocodeResults, 'pickup')}
 
-          {/* Day 76 - Drop autocomplete */}
           <Text style={styles.fieldLabel}>Drop Location</Text>
 
           <CustomInput
@@ -1045,7 +1148,6 @@ export default function CustomerHomeScreen({ navigation }) {
             handleSelectDropPlace
           )}
 
-          {/* Day 77 - Drop geocoding */}
           <CustomButton
             title={
               dropGeocoding
@@ -1106,7 +1208,7 @@ export default function CustomerHomeScreen({ navigation }) {
           <Text style={styles.description}>Select Vehicle:</Text>
 
           <CustomButton
-            title="Bike - ₹12/KM"
+            title="Bike - ₹30 Base + ₹8/KM + ₹0.50/Min"
             backgroundColor={
               vehicleType === 'Bike'
                 ? theme.colors.primary
@@ -1116,7 +1218,7 @@ export default function CustomerHomeScreen({ navigation }) {
           />
 
           <CustomButton
-            title="Auto - ₹15/KM"
+            title="Auto - ₹50 Base + ₹12/KM + ₹1/Min"
             backgroundColor={
               vehicleType === 'Auto'
                 ? theme.colors.primary
@@ -1126,7 +1228,7 @@ export default function CustomerHomeScreen({ navigation }) {
           />
 
           <CustomButton
-            title="Car - ₹20/KM"
+            title="Car - ₹100 Base + ₹15/KM + ₹1.50/Min"
             backgroundColor={
               vehicleType === 'Car'
                 ? theme.colors.primary
@@ -1139,8 +1241,16 @@ export default function CustomerHomeScreen({ navigation }) {
             Selected Vehicle: {vehicleType}
           </Text>
 
+          <Text style={styles.description}>
+            Minimum Fare: ₹{fareRule.minimumFare}
+          </Text>
+
           <Text style={styles.fare}>
             Estimated Fare: ₹{estimatedFare.toFixed(2)}
+          </Text>
+
+          <Text style={styles.description}>
+            Final fare will be calculated by RideNow server.
           </Text>
 
           <CustomButton

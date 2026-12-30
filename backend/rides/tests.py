@@ -12,7 +12,6 @@ class RideCRUDAPITests(APITestCase):
 
     def setUp(self):
 
-        # Create customer
         self.customer = User.objects.create_user(
             username="ridecustomer",
             email="ridecustomer@gmail.com",
@@ -25,7 +24,6 @@ class RideCRUDAPITests(APITestCase):
             role="customer"
         )
 
-        # Create another customer
         self.other_customer = User.objects.create_user(
             username="othercustomer",
             email="othercustomer@gmail.com",
@@ -44,14 +42,15 @@ class RideCRUDAPITests(APITestCase):
             "pickup_location": "Gandhipuram",
             "drop_location": "Peelamedu",
             "distance": 5,
-            "fare": 100,
+            "duration_minutes": 10,
+            "fare": 9999,
             "vehicle_type": "Bike",
-            "base_fare": 50
+            "base_fare": 9999
         }
 
         self.client.force_authenticate(user=self.customer)
 
-    # Test 1: Create Ride
+    # Test 1: Create Ride and Verify Server Fare
     def test_create_ride(self):
 
         initial_count = Ride.objects.count()
@@ -75,10 +74,17 @@ class RideCRUDAPITests(APITestCase):
         ride = Ride.objects.latest('id')
 
         self.assertEqual(ride.user, self.customer)
-        self.assertEqual(
-            ride.pickup_location,
-            "Gandhipuram"
-        )
+        self.assertEqual(ride.pickup_location, "Gandhipuram")
+
+        # Server calculated fare:
+        # 30 + (5 * 8) + (10 * 0.50) = 75
+        self.assertAlmostEqual(ride.base_fare, 30)
+        self.assertAlmostEqual(ride.fare, 75)
+        self.assertAlmostEqual(ride.ridenow_commission, 3)
+        self.assertAlmostEqual(ride.driver_earnings, 72)
+
+        # Client-provided fake fare must be ignored
+        self.assertNotEqual(ride.fare, 9999)
 
     # Test 2: List Own Rides
     def test_list_own_rides(self):
@@ -99,21 +105,16 @@ class RideCRUDAPITests(APITestCase):
             fare=400
         )
 
-        response = self.client.get(
-            self.ride_list_url
-        )
+        response = self.client.get(self.ride_list_url)
 
         self.assertEqual(
             response.status_code,
             status.HTTP_200_OK
         )
 
-        self.assertEqual(
-            response.data['count'],
-            1
-        )
+        self.assertEqual(response.data['count'], 1)
 
-    # Test 3: Verify unsupported GET method
+    # Test 3: Retrieve Own Ride
     def test_retrieve_own_ride(self):
 
         ride = Ride.objects.create(
@@ -133,7 +134,12 @@ class RideCRUDAPITests(APITestCase):
 
         self.assertEqual(
             response.status_code,
-            status.HTTP_405_METHOD_NOT_ALLOWED
+            status.HTTP_200_OK
+        )
+
+        self.assertEqual(
+            response.data['id'],
+            ride.id
         )
 
     # Test 4: Update Own Ride
@@ -144,7 +150,8 @@ class RideCRUDAPITests(APITestCase):
             pickup_location="Gandhipuram",
             drop_location="Peelamedu",
             distance=5,
-            fare=100
+            fare=100,
+            vehicle_type="Bike"
         )
 
         url = reverse(
@@ -156,7 +163,8 @@ class RideCRUDAPITests(APITestCase):
             "pickup_location": "RS Puram",
             "drop_location": "Peelamedu",
             "distance": 6,
-            "fare": 120,
+            "duration_minutes": 10,
+            "fare": 9999,
             "vehicle_type": "Bike"
         }
 
@@ -173,10 +181,12 @@ class RideCRUDAPITests(APITestCase):
 
         ride.refresh_from_db()
 
-        self.assertEqual(
-            ride.pickup_location,
-            "RS Puram"
-        )
+        self.assertEqual(ride.pickup_location, "RS Puram")
+
+        # 30 + (6 * 8) + (10 * 0.50) = 83
+        self.assertAlmostEqual(ride.fare, 83)
+        self.assertAlmostEqual(ride.ridenow_commission, 3.32)
+        self.assertAlmostEqual(ride.driver_earnings, 79.68)
 
     # Test 5: Delete Own Ride
     def test_delete_own_ride(self):
@@ -202,9 +212,7 @@ class RideCRUDAPITests(APITestCase):
         )
 
         self.assertFalse(
-            Ride.objects.filter(
-                id=ride.id
-            ).exists()
+            Ride.objects.filter(id=ride.id).exists()
         )
 
     # Test 6: Customer Cannot Access Another Customer's Ride
@@ -229,7 +237,8 @@ class RideCRUDAPITests(APITestCase):
                 "pickup_location": "Salem",
                 "drop_location": "Erode",
                 "distance": 10,
-                "fare": 200
+                "fare": 200,
+                "vehicle_type": "Bike"
             },
             format='json'
         )

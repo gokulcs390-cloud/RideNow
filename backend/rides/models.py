@@ -26,39 +26,28 @@ class Ride(models.Model):
     pickup_location = models.CharField(max_length=200)
     drop_location = models.CharField(max_length=200)
 
-    # Day 71 - Pickup and Drop GPS Coordinates
-    pickup_latitude = models.FloatField(
-        null=True,
-        blank=True
-    )
+    # Day 71 - GPS Coordinates
+    pickup_latitude = models.FloatField(null=True, blank=True)
+    pickup_longitude = models.FloatField(null=True, blank=True)
+    drop_latitude = models.FloatField(null=True, blank=True)
+    drop_longitude = models.FloatField(null=True, blank=True)
 
-    pickup_longitude = models.FloatField(
-        null=True,
-        blank=True
-    )
-
-    drop_latitude = models.FloatField(
-        null=True,
-        blank=True
-    )
-
-    drop_longitude = models.FloatField(
-        null=True,
-        blank=True
-    )
-
+    # Day 79 - Fare calculation details
     distance = models.FloatField()
+    duration_minutes = models.FloatField(default=0)
+
     fare = models.FloatField()
+    base_fare = models.FloatField(null=True, blank=True)
+
+    # RideNow 4% commission and driver 96% earnings
+    ridenow_commission = models.FloatField(default=0)
+    driver_earnings = models.FloatField(default=0)
+
     status = models.CharField(max_length=50, default="Pending")
 
     # Vehicle Details
     vehicle_type = models.CharField(
         max_length=50,
-        null=True,
-        blank=True
-    )
-
-    base_fare = models.FloatField(
         null=True,
         blank=True
     )
@@ -92,9 +81,7 @@ class RideRejection(models.Model):
         related_name="ride_rejections"
     )
 
-    rejected_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    rejected_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
@@ -103,7 +90,6 @@ class RideRejection(models.Model):
                 name='unique_driver_ride_rejection'
             )
         ]
-
         ordering = ['-rejected_at']
 
     def __str__(self):
