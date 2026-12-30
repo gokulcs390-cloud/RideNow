@@ -46,6 +46,35 @@ export const getRideHistory = async (filters = {}) => {
   }
 };
 
+// Day 80 - Get fare estimate from backend
+export const getFareEstimate = async ({
+  vehicle_type,
+  distance_km,
+  duration_minutes,
+}) => {
+  try {
+    const response = await api.post(
+      '/api/rides/fare-estimate/',
+      {
+        vehicle_type,
+        distance_km,
+        duration_minutes,
+      }
+    );
+
+    return response.data.fare_details;
+  } catch (error) {
+    const backendError = error.response?.data;
+
+    console.error(
+      'Fare Estimate Error:',
+      backendError || error.message
+    );
+
+    throw new Error(formatApiError(backendError));
+  }
+};
+
 // Create new customer ride booking
 export const createRideRequest = async (rideData) => {
   try {

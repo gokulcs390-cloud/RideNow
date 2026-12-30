@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Text,
@@ -32,6 +31,7 @@ import { getUserProfile } from '../services/profileService';
 import {
   getRideHistory,
   createRideRequest,
+  getFareEstimate,
 } from '../services/rideService';
 
 import { searchPlaces } from '../services/placeService';
@@ -42,28 +42,6 @@ import {
 } from '../services/geocodingService';
 
 import { calculateRoute } from '../services/routeService';
-
-// Day 79 - RideNow Fare Rules
-const FARE_RULES = {
-  Bike: {
-    baseFare: 30,
-    perKm: 8,
-    perMinute: 0.5,
-    minimumFare: 40,
-  },
-  Auto: {
-    baseFare: 50,
-    perKm: 12,
-    perMinute: 1,
-    minimumFare: 60,
-  },
-  Car: {
-    baseFare: 100,
-    perKm: 15,
-    perMinute: 1.5,
-    minimumFare: 120,
-  },
-};
 
 const CARTO_API_KEY = process.env.EXPO_PUBLIC_CARTO_API_KEY;
 
@@ -116,6 +94,11 @@ export default function CustomerHomeScreen({ navigation }) {
   const [routeDetails, setRouteDetails] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState('');
+
+  // Day 80 - Backend fare estimate state
+  const [fareEstimate, setFareEstimate] = useState(null);
+  const [fareLoading, setFareLoading] = useState(false);
+  const [fareError, setFareError] = useState('');
 
   // Load profile, rides and tokens
   useEffect(() => {
@@ -262,6 +245,53 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   }, [pickupCoordinates, dropCoordinates]);
 
+  // Day 80 - Request fare estimate from backend
+  useEffect(() => {
+    if (!routeDetails) {
+      setFareEstimate(null);
+      setFareError('');
+      setFareLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const fetchFareEstimate = async () => {
+      try {
+        setFareLoading(true);
+        setFareError('');
+        setFareEstimate(null);
+
+        const result = await getFareEstimate({
+          vehicle_type: vehicleType,
+          distance_km: Number(routeDetails.distance_km),
+          duration_minutes: Number(routeDetails.duration_minutes),
+        });
+
+        if (active) {
+          setFareEstimate(result);
+        }
+      } catch (err) {
+        if (active) {
+          setFareEstimate(null);
+          setFareError(
+            err.message || 'Unable to calculate fare estimate.'
+          );
+        }
+      } finally {
+        if (active) {
+          setFareLoading(false);
+        }
+      }
+    };
+
+    fetchFareEstimate();
+
+    return () => {
+      active = false;
+    };
+  }, [routeDetails, vehicleType]);
+
   // Day 76 - Select pickup autocomplete result
   const handleSelectPickupPlace = (place) => {
     setPickup(place.address);
@@ -274,6 +304,8 @@ export default function CustomerHomeScreen({ navigation }) {
     });
 
     setRouteDetails(null);
+    setFareEstimate(null);
+    setFareError('');
     setDistance('');
     setRouteError('');
     setMapSelectionType('drop');
@@ -291,6 +323,8 @@ export default function CustomerHomeScreen({ navigation }) {
     });
 
     setRouteDetails(null);
+    setFareEstimate(null);
+    setFareError('');
     setDistance('');
     setRouteError('');
   };
@@ -382,6 +416,8 @@ export default function CustomerHomeScreen({ navigation }) {
     }
 
     setRouteDetails(null);
+    setFareEstimate(null);
+    setFareError('');
     setDistance('');
     setRouteError('');
   };
@@ -413,6 +449,8 @@ export default function CustomerHomeScreen({ navigation }) {
       }
 
       setRouteDetails(null);
+      setFareEstimate(null);
+      setFareError('');
       setDistance('');
       setRouteError('');
     } catch (err) {
@@ -516,6 +554,8 @@ export default function CustomerHomeScreen({ navigation }) {
     setDrop('');
     setDistance('');
     setRouteDetails(null);
+    setFareEstimate(null);
+    setFareError('');
     setRouteError('');
     setPickupSuggestions([]);
     setDropSuggestions([]);
@@ -554,6 +594,8 @@ export default function CustomerHomeScreen({ navigation }) {
       setRouteLoading(true);
       setRouteError('');
       setRouteDetails(null);
+      setFareEstimate(null);
+      setFareError('');
       setDistance('');
 
       const result = await calculateRoute(
@@ -588,7 +630,7 @@ export default function CustomerHomeScreen({ navigation }) {
     }
   };
 
-  // Day 79 - Server-side fare calculation integration
+  // Day 79 - Server-side fare calculation and booking
   const handleBooking = async () => {
     const pickupValue = pickup.trim();
     const dropValue = drop.trim();
@@ -649,6 +691,14 @@ export default function CustomerHomeScreen({ navigation }) {
       return;
     }
 
+    if (!fareEstimate) {
+      Alert.alert(
+        'Fare Estimate Required',
+        'Please wait until the backend fare estimate is available.'
+      );
+      return;
+    }
+
     const distanceValue = Number(distance);
     const durationValue = Number(routeDetails.duration_minutes);
 
@@ -691,6 +741,8 @@ export default function CustomerHomeScreen({ navigation }) {
       setDrop('');
       setDistance('');
       setRouteDetails(null);
+      setFareEstimate(null);
+      setFareError('');
       setRouteError('');
 
       setPickupCoordinates(null);
@@ -792,19 +844,6 @@ export default function CustomerHomeScreen({ navigation }) {
       Alert.alert('Logout Error', 'Unable to logout safely.');
     }
   };
-
-  // Day 79 - Mobile fare estimate
-  const fareRule = FARE_RULES[vehicleType];
-
-  const estimatedFare =
-    Number(distance) > 0 && routeDetails
-      ? Math.max(
-          fareRule.baseFare +
-          Number(distance) * fareRule.perKm +
-          Number(routeDetails.duration_minutes) * fareRule.perMinute,
-          fareRule.minimumFare
-        )
-      : 0;
 
   // Day 76 - Autocomplete suggestion component
   const renderPlaceSuggestions = (
@@ -1101,6 +1140,8 @@ export default function CustomerHomeScreen({ navigation }) {
               setPickupSuggestions([]);
               setPickupGeocodeResults([]);
               setRouteDetails(null);
+              setFareEstimate(null);
+              setFareError('');
               setDistance('');
               setRouteError('');
             }}
@@ -1136,6 +1177,8 @@ export default function CustomerHomeScreen({ navigation }) {
               setDropSuggestions([]);
               setDropGeocodeResults([]);
               setRouteDetails(null);
+              setFareEstimate(null);
+              setFareError('');
               setDistance('');
               setRouteError('');
             }}
@@ -1241,16 +1284,57 @@ export default function CustomerHomeScreen({ navigation }) {
             Selected Vehicle: {vehicleType}
           </Text>
 
-          <Text style={styles.description}>
-            Minimum Fare: ₹{fareRule.minimumFare}
-          </Text>
+          {/* Day 80 - Backend Fare Estimate */}
+          <Text style={styles.title}>Fare Estimate</Text>
 
-          <Text style={styles.fare}>
-            Estimated Fare: ₹{estimatedFare.toFixed(2)}
-          </Text>
+          {fareLoading ? (
+            <View style={styles.searchStatus}>
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.primary}
+              />
+              <Text style={styles.suggestionText}>
+                Getting fare estimate from RideNow server...
+              </Text>
+            </View>
+          ) : fareError ? (
+            <Text style={styles.error}>
+              Fare Estimate Error: {fareError}
+            </Text>
+          ) : fareEstimate ? (
+            <>
+              <Text style={styles.description}>
+                Base Fare: ₹{Number(fareEstimate.base_fare).toFixed(2)}
+              </Text>
+
+              <Text style={styles.description}>
+                Distance Charge: ₹{Number(fareEstimate.distance_charge).toFixed(2)}
+              </Text>
+
+              <Text style={styles.description}>
+                Time Charge: ₹{Number(fareEstimate.time_charge).toFixed(2)}
+              </Text>
+
+              <Text style={styles.fare}>
+                Estimated Customer Fare: ₹{Number(fareEstimate.customer_fare).toFixed(2)}
+              </Text>
+
+              <Text style={styles.description}>
+                RideNow Commission (4%): ₹{Number(fareEstimate.ridenow_commission).toFixed(2)}
+              </Text>
+
+              <Text style={styles.description}>
+                Driver Earnings (96%): ₹{Number(fareEstimate.driver_earnings).toFixed(2)}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.description}>
+              Calculate your route to get the backend fare estimate.
+            </Text>
+          )}
 
           <Text style={styles.description}>
-            Final fare will be calculated by RideNow server.
+            Final fare will be verified and calculated again by RideNow server during booking.
           </Text>
 
           <CustomButton
